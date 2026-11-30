@@ -1,6 +1,8 @@
 # Active project tasks
 
-November 30 C2 Workday canary retry is implemented locally and pushed to branch `claude/keen-keller-a2oam5` only (not merged, not deployed). One due host is probed per run; fan-out happens in small spaced batches only after Workday accepts it, and any 401/403/429 pauses all Workday requests for that run. Backoffs carry stable per-host jitter. All 296 tests, types, lint and export pass. Next: owner review and merge, then watch the healthy Workday count for three days (see [C2](../ROADMAP.md#milestones)).
+November 30 Workday measurement: direct Workday is denied, but feeds still list Workday-hosted jobs. Of 1,590 lost since November 10, 944 left every source and 556 are held only on employer identity (587 identity holds sit on reviewed Workday sites). Owner decision pending on roadmap C9. See [measurement](WORKDAY_FEED_COVERAGE_2026-11-30.md).
+
+November 30 C2 Workday canary retry is merged to `main` in PR #7 (`4cd81a14`); hosted observation pending. One due host is probed per run; fan-out happens in small spaced batches only after Workday accepts it, and any 401/403/429 pauses all Workday requests for that run. Backoffs carry stable per-host jitter. All 296 tests, types, lint and export pass. Next: owner review and merge, then watch the healthy Workday count for three days (see [C2](../ROADMAP.md#milestones)).
 
 November 30 coverage priority set: [Top Priority: Expand Daily Job Coverage](../ROADMAP.md#top-priority-expand-daily-job-coverage) is now the first roadmap section, with milestones C1 to C8 within the zero-cost policy. Workflow check: all sync and maintenance runs after the November 25, 13:17 UTC failure succeed and no credential has expired, but every refresh is degraded because all 58 Workday sources are in HTTP 429 cooldown (0/58 healthy since at least November 26) and current jobs drifted from 6,207 to 6,056. Documentation only; no code, workflow or data changes.
 
