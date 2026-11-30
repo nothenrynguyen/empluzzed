@@ -28,6 +28,23 @@ test("feed omissions retain only reviewed discovery with active licensed-source 
   assert.equal(publicIndexEvidenceAt(failed.candidates[0]),undefined);
 });
 
+test("a previously tracked employer-recovery row requires an exact reviewed target and fresh employer evidence", async () => {
+  const previous = { ...row, id: "prior-id", sources: ["Employer recovery"], verifiedCompany: false, linkedInUrl: null } as PublicJob;
+  const seed = { company: row.company, url: row.applyUrl };
+  const activeSources = new Set<string>();
+  assert.equal(publicIndexRecoveryRows([previous], [], activeSources, [{ ...seed, company: "Other" }]).length, 0);
+  assert.equal(publicIndexRecoveryRows([previous], [], activeSources, [{ ...seed, url: seed.url.replace("2604029", "2604034") }]).length, 0);
+  const leads = publicIndexRecoveryRows([previous], [], activeSources, [seed]);
+  assert.equal(leads.length, 1);
+  assert.equal(leads[0].source, "Employer recovery");
+  assert.equal(publicIndexEvidenceAt(leads[0]), undefined);
+  const held = await enrichPublicCareerIndex(leads, empty(), now, fetcher, new Set([sourceReviewHoldIdentity(row.applyUrl)!]));
+  assert.equal(held.verified, 0);
+  const verified = await enrichPublicCareerIndex(leads, empty(), now, fetcher);
+  assert.equal(verified.verified, 1);
+  assert.equal(verified.candidates[0].applyUrl, previous.applyUrl);
+});
+
 test("public employer index maps only the reviewed employer and career site",()=>{
   assert.ok(publicIndexReference(row));
   for(const applyUrl of [row.applyUrl.replace('/External/','/Other/'),row.applyUrl.replace('globalfoundries.wd1','other.wd1'),row.applyUrl.replace('https:','http:'),row.applyUrl.replace('https://','https://user:pass@')])assert.equal(publicIndexReference({...row,applyUrl}),null);

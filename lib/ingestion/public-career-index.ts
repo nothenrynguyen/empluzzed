@@ -8,6 +8,7 @@ import { sourceReviewHoldIdentity } from "./source-review-holds";
 import type { ListingHealthRecord } from "../listing-health";
 import { inBatches } from "./concurrency";
 import type { PublicJob } from "../jobs";
+import type { RecoverySeed } from "./employer-recovery";
 
 // Reviewed link: https://gf.com/careers/ -> https://careers.gf.com/.
 // These are anonymous endpoints used by that site's public search client.
@@ -37,13 +38,20 @@ export function publicIndexReference(row: Pick<CandidateJob, "company" | "applyU
 
 // A community feed omission must not prevent a reviewed employer from freshly
 // confirming an already published requisition. Previous rows supply discovery
-// and licensed provenance only, never evidence of present availability.
-export function publicIndexRecoveryRows(previous: PublicJob[], candidates: CandidateJob[], activeSources: Set<string>): CandidateJob[] {
+// through active licensed sources or an exact reviewed recovery target.
+export function publicIndexRecoveryRows(previous: PublicJob[], candidates: CandidateJob[], activeSources: Set<string>, recoverySeeds: RecoverySeed[] = []): CandidateJob[] {
   const seen = new Set(candidates.map(row=>opportunityIdentity(row.applyUrl)));
+  const reviewed = new Set(recoverySeeds.flatMap(seed => {
+    const ref = publicIndexReference({ company: seed.company, applyUrl: seed.url });
+    return ref ? [ref.key] : [];
+  }));
   const rows: CandidateJob[] = [];
   for (const job of previous) {
-    const ref=publicIndexReference(job), source=job.sources.find(name=>activeSources.has(name));
-    if (!ref || !source || seen.has(ref.key)) continue;
+    const ref = publicIndexReference(job);
+    if (!ref || seen.has(ref.key)) continue;
+    const source = job.sources.find(name => activeSources.has(name))
+      ?? (reviewed.has(ref.key) ? "Employer recovery" : undefined);
+    if (!source) continue;
     seen.add(ref.key);
     rows.push({...job,source,rawText:job.title});
   }

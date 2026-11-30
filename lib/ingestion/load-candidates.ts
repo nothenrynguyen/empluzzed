@@ -174,7 +174,8 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
   const indexPath = path.join(root,"data/public-career-index.json");
   const indexState: PublicIndexState = await readFile(indexPath,"utf8").then(value=>JSON.parse(value))
     .catch((error:NodeJS.ErrnoException)=>{if(error.code==="ENOENT")return {postings:{}};throw error;});
-  const recoveryRows=publicIndexRecoveryRows(previousJobs,candidates,new Set(sources.map(source=>source.name)));
+  const recoverySeeds = await readFile(path.join(root, "data/employer-recovery-targets.json"), "utf8").then(value => JSON.parse(value) as RecoverySeed[]).catch((error: NodeJS.ErrnoException) => {if (error.code === "ENOENT") return []; throw error;});
+  const recoveryRows=publicIndexRecoveryRows(previousJobs,candidates,new Set(sources.map(source=>source.name)),recoverySeeds);
   const originalCandidateCount=candidates.length;
   const publicIndex = await enrichPublicCareerIndex([...candidates,...recoveryRows],indexState,new Date(),fetch,careerHolds);
   const recoveredIndexRows=publicIndex.candidates.slice(originalCandidateCount).filter(row=>!!publicIndexEvidenceAt(row));
@@ -311,7 +312,6 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
     }
   });
 
-  const recoverySeeds = await readFile(path.join(root, "data/employer-recovery-targets.json"), "utf8").then(value => JSON.parse(value) as RecoverySeed[]).catch((error: NodeJS.ErrnoException) => {if (error.code === "ENOENT") return []; throw error;});
   const savedRecovery = await readFile(path.join(root, "data/employer-recovery-state.json"), "utf8").then(value => JSON.parse(value) as RecoveryState).catch((error: NodeJS.ErrnoException) => {if (error.code === "ENOENT") return {}; throw error;});
   const workdayEvidence = currentWorkdayEvidence(workdayPostings, workdayChecks);
   const recoveryGate = createWorkdayRequestGate(workdaySchedule);
