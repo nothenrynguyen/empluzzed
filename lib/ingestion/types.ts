@@ -49,6 +49,8 @@ export type CandidateLoadResult = {
   reviewedCareerObservations?: import("../listing-health").ListingHealthRecord[];
   retiredBoardIds?: string[];
   workdaySchedule?: import("./workday-schedule").WorkdaySchedule;
+  /** True when Workday refused the canary or a fan-out batch this run. */
+  workdayPaused?: boolean;
   workdayChecks?: import("./workday-continuity").WorkdayCheck[];
   workdayEvidence?: ReturnType<typeof import("./workday-continuity").currentWorkdayEvidence>;
   recoveryState?: import("./employer-recovery").RecoveryState;

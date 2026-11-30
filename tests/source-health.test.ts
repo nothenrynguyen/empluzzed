@@ -3,7 +3,7 @@ import test from "node:test";
 import { createAtsBoard } from "../lib/ats-boards";
 import { selectRefreshBoards } from "../lib/ingestion/board-history";
 import { countHealth } from "../lib/ingestion/source-health";
-import { recordWorkdayAttempt, workdayCooldown, type WorkdaySchedule } from "../lib/ingestion/workday-schedule";
+import { recordWorkdayAttempt, runWorkdayCanaryPlan, workdayCooldown, workdayJitter, type WorkdaySchedule } from "../lib/ingestion/workday-schedule";
 import { buildJobsSummary } from "../lib/job-summary";
 import { buildRefreshReport } from "../lib/ingestion/refresh-report";
 import type { PublicJob } from "../lib/jobs";
@@ -128,6 +128,27 @@ test("collector persists a rate limit and makes zero board requests during the n
   } finally {globalThis.fetch = original; await rm(root, {recursive: true, force: true});}
 });
 
+test("collector probes one Workday host and defers the rest when the canary is rate limited", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "empluzzed-workday-canary-"));
+  const original = globalThis.fetch;
+  const hosts: string[] = [];
+  try {
+    await mkdir(path.join(root, "data"));
+    await writeFile(path.join(root, "data/source-licenses.json"), JSON.stringify({repositories: []}));
+    await writeFile(path.join(root, "data/workday-boards.json"), JSON.stringify(["one", "two", "three"].map(tenant =>
+      ({host: `${tenant}.wd1.myworkdayjobs.com`, tenant, site: "Careers", company: tenant, searchTerms: ["intern"]}))));
+    globalThis.fetch = async input => {hosts.push(new URL(String(input instanceof Request ? input.url : input)).hostname); return new Response(null, {status: 429});};
+    const result = await loadCandidates(root, []);
+    assert.equal(new Set(hosts).size, 1);
+    assert.equal(result.workdayPaused, true);
+    const workday = result.sourceDiagnostics.filter(record => record.kind === "workday");
+    assert.deepEqual(workday.map(record => record.outcome).sort(), ["cooldown", "cooldown", "rate_limited"]);
+    assert.equal(workday.filter(record => record.outcome === "cooldown").every(record => record.requestCount === 0), true);
+    // Deferred hosts keep no new failure, so the next run probes one host again.
+    assert.equal(Object.keys(result.workdaySchedule!).length, 1);
+  } finally {globalThis.fetch = original; await rm(root, {recursive: true, force: true});}
+});
+
 test("retired addresses cannot return through rediscovery, history or snapshot bootstrap", () => {
   const board = createAtsBoard({provider: "greenhouse", key: "example", company: "Example"});
   const history = {version: 1 as const, boards: [{provider: "greenhouse" as const, key: "example", company: "Example", lastDiscoveredAt: now.toISOString()}]};
@@ -149,13 +170,80 @@ test("Workday cooldowns survive serialization, expire, back off and reset", () =
   recordWorkdayAttempt(state, "example", "cooldown", now, "skipped");
   assert.deepEqual(state.example, previous);
   recordWorkdayAttempt(state, "example", "rate_limited", now, "429 Too Many Requests");
-  assert.equal(state.example.nextAttemptAt, new Date(now.getTime() + 4 * 3_600_000).toISOString());
+  const second = Date.parse(state.example.nextAttemptAt) - now.getTime();
+  assert.ok(second >= 3.2 * 3_600_000 && second <= 4.8 * 3_600_000);
   recordWorkdayAttempt(state, "example", "healthy", now, "");
   assert.equal(workdayCooldown(state, "example", now), null);
   recordWorkdayAttempt(state, "example", "unavailable", now, "500 Internal Server Error");
   assert.equal(state.example.failures, 1);
   recordWorkdayAttempt(state, "denied", "unavailable", now, "403 Forbidden");
-  assert.equal(state.denied.nextAttemptAt, new Date(now.getTime() + 24 * 3_600_000).toISOString());
+  const denied = Date.parse(state.denied.nextAttemptAt) - now.getTime();
+  assert.ok(denied >= 19.2 * 3_600_000 && denied <= 24 * 3_600_000);
+});
+
+test("Workday backoff jitter is stable per host and spreads simultaneous failures", () => {
+  const hosts = Array.from({length: 58}, (_, index) => `tenant${index}.wd5.myworkdayjobs.com`);
+  const state: WorkdaySchedule = {};
+  for (const host of hosts) for (let attempt = 0; attempt < 10; attempt += 1) recordWorkdayAttempt(state, host, "rate_limited", now, "429 ");
+  const expiries = new Set(hosts.map(host => state[host].nextAttemptAt.slice(0, 16)));
+  assert.ok(expiries.size > 40, `expected spread expiries, got ${expiries.size}`);
+  for (const host of hosts) {
+    const delay = Date.parse(state[host].nextAttemptAt) - now.getTime();
+    assert.ok(delay >= 9.6 * 3_600_000 && delay <= 14.4 * 3_600_000);
+    assert.equal(workdayJitter(host), workdayJitter(host));
+  }
+  // Retry-After still wins when it asks for longer than the jittered backoff.
+  const longer: WorkdaySchedule = {};
+  recordWorkdayAttempt(longer, hosts[0], "rate_limited", now, "429 ", 20 * 3_600_000);
+  assert.equal(longer[hosts[0]].nextAttemptAt, new Date(now.getTime() + 20 * 3_600_000).toISOString());
+});
+
+test("Workday canary failure defers every other board without a request", async () => {
+  const hosts = ["a", "b", "c", "d"];
+  const state: WorkdaySchedule = {b: {failures: 10, reason: "429 ", nextAttemptAt: "2026-10-29T10:00:00Z"},
+    c: {failures: 10, reason: "429 ", nextAttemptAt: "2026-10-29T09:00:00Z"}, d: {failures: 10, reason: "429 ", nextAttemptAt: "2026-10-29T11:00:00Z"}};
+  const calls: string[] = [];
+  const plan = await runWorkdayCanaryPlan(hosts, {hostOf: host => host, state, pauseMs: 0,
+    task: async host => { calls.push(host); return 429; },
+    paused: attempt => attempt.status === "fulfilled" && attempt.value === 429});
+  // A host in good standing is the preferred canary.
+  assert.deepEqual(calls, ["a"]);
+  assert.equal(plan.stopped, "a");
+  assert.deepEqual(plan.results.map(result => result.status), ["fulfilled", "deferred", "deferred", "deferred"]);
+  // Without a healthy host, the longest-expired cooldown is probed first.
+  calls.length = 0;
+  await runWorkdayCanaryPlan(["b", "c", "d"], {hostOf: host => host, state, pauseMs: 0,
+    task: async host => { calls.push(host); return 429; },
+    paused: attempt => attempt.status === "fulfilled" && attempt.value === 429});
+  assert.deepEqual(calls, ["c"]);
+});
+
+test("Workday fan-out runs in spaced batches after a healthy canary and stops on a 429", async () => {
+  const hosts = Array.from({length: 8}, (_, index) => `h${index}`);
+  const calls: string[] = [];
+  const sleeps: number[] = [];
+  const plan = await runWorkdayCanaryPlan(hosts, {hostOf: host => host, state: {}, batchSize: 3, pauseMs: 500,
+    sleep: async ms => { sleeps.push(ms); },
+    task: async host => { calls.push(host); if (host === "h2") throw new Error("429 Too Many Requests"); return 200; },
+    paused: attempt => attempt.status === "rejected" && /^429\b/.test((attempt.reason as Error).message)});
+  // Canary h0, then batch h1-h3 (h2 is refused), then nothing further.
+  assert.deepEqual(calls, ["h0", "h1", "h2", "h3"]);
+  assert.deepEqual(sleeps, [500]);
+  assert.equal(plan.stopped, "h2");
+  assert.deepEqual(plan.results.map(result => result.status), ["fulfilled", "fulfilled", "rejected", "fulfilled", "deferred", "deferred", "deferred", "deferred"]);
+  // All healthy: every board runs.
+  const healthy = await runWorkdayCanaryPlan(hosts, {hostOf: host => host, state: {}, pauseMs: 0, task: async () => 200, paused: () => false});
+  assert.equal(healthy.stopped, null);
+  assert.ok(healthy.results.every(result => result.status === "fulfilled"));
+});
+
+test("a refused Workday canary pauses the run-wide request gate", async () => {
+  let calls = 0;
+  const gate = createWorkdayRequestGate({}, async () => { calls++; return new Response("ok"); }, () => now, 0, {paused: true});
+  assert.equal(gate.canRequest("https://other.wd1.myworkdayjobs.com/x"), false);
+  assert.equal(gate.canRequest("https://example.com/x"), true);
+  await assert.rejects(gate.fetch("https://other.wd1.myworkdayjobs.com/x"), /cooldown/);
+  assert.equal(calls, 0);
 });
 
 test("health groups include every employer and separate recovery from feeds", () => {

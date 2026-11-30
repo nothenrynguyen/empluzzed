@@ -94,6 +94,7 @@ async function main() {
     workdayChecks = [],
     workdayEvidence,
     workdaySchedule,
+    workdayPaused = false,
     retiredBoardIds = [],
   } = await loadCandidates(root, activeSources, previousJobs);
   for(const observation of reviewedCareerObservations) {
@@ -103,7 +104,7 @@ async function main() {
       || old.checkedAt===observation.checkedAt && observation.status==="closed")) listingHealth[id]=observation;
   }
   const retired = new Set(retiredBoardIds);
-  const requestGate = createWorkdayRequestGate(workdaySchedule ?? {});
+  const requestGate = createWorkdayRequestGate(workdaySchedule ?? {}, fetch, () => new Date(), 150, { paused: workdayPaused });
   const usesRetiredBoard = (job: PublicJob) => {
     const board = discoverAtsBoard(job.applyUrl, job.company, "Retirement check");
     return !!board && retired.has(board.id);
