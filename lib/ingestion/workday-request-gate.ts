@@ -1,12 +1,13 @@
 import { recordWorkdayAttempt, workdayCooldown, type WorkdaySchedule } from "./workday-schedule";
 
 export function createWorkdayRequestGate(state: WorkdaySchedule, fetcher: typeof fetch = fetch,
-  now = () => new Date(), spacingMs = 150) {
+  now = () => new Date(), spacingMs = 150, options: { paused?: boolean } = {}) {
   const queues = new Map<string, Promise<unknown>>();
   const next = new Map<string, number>();
   const canRequest = (url: string) => {
     const host = new URL(url).hostname;
-    return !host.endsWith(".myworkdayjobs.com") || !workdayCooldown(state, host, now());
+    // A run-wide pause (the canary was refused) blocks every Workday host.
+    return !host.endsWith(".myworkdayjobs.com") || !options.paused && !workdayCooldown(state, host, now());
   };
   const guardedFetch: typeof fetch = async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;

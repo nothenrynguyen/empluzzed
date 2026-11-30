@@ -21,7 +21,7 @@ import type { PublicJob } from "../jobs";
 import type { BoardRefreshDiagnostic, CandidateLoadResult, SourceRefreshDiagnostic } from "./types";
 import { assertSourcePermissions } from "./source-permissions";
 import { loadEmployerRecovery, type RecoverySeed, type RecoveryState } from "./employer-recovery";
-import { recordWorkdayAttempt, workdayCooldown, type WorkdaySchedule } from "./workday-schedule";
+import { recordWorkdayAttempt, runWorkdayCanaryPlan, workdayCooldown, type WorkdaySchedule } from "./workday-schedule";
 import type { HealthOutcome } from "./source-health";
 import { currentWorkdayEvidence } from "./workday-continuity";
 import { createWorkdayRequestGate } from "./workday-request-gate";
@@ -29,6 +29,9 @@ import { createWorkdayRequestGate } from "./workday-request-gate";
 type TimedResult<T> =
   | { status: "fulfilled"; value: T; durationMs: number }
   | { status: "rejected"; reason: unknown; durationMs: number };
+
+// Pause between Workday fan-out batches. Tests may shorten it; production keeps the default.
+const workdayBatchPauseMs = Number(process.env.WORKDAY_BATCH_PAUSE_MS ?? 3_000);
 
 async function runTimed<T>(task: () => Promise<T>): Promise<TimedResult<T>> {
   const startedAt = Date.now();
@@ -254,14 +257,31 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
     const entry = workdayCooldown(workdaySchedule, board.host, new Date());
     return entry ? [[board.id, entry] as const] : [];
   }));
-  const settledWorkdayFetches = await inBatches(workdayBoards, 3, (board) => runTimed(() => {
-    const cooldown = cooldowns.get(board.id);
-    if (cooldown) throw new Error(`Cooldown until ${cooldown.nextAttemptAt}: ${cooldown.reason}`);
-    return fetchWorkdayBoard(board);
-  }));
+  // Canary-first: probe one due host, fan out in small spaced batches only if
+  // Workday accepts it, and stop every remaining request on 401, 403 or 429.
+  const dueWorkdayBoards = workdayBoards.filter(board => !cooldowns.has(board.id));
+  const workdayPlan = await runWorkdayCanaryPlan(dueWorkdayBoards, {
+    hostOf: board => board.host,
+    state: workdaySchedule,
+    task: board => runTimed(() => fetchWorkdayBoard(board)),
+    paused: attempt => attempt.status === "fulfilled" && (attempt.value.status === "fulfilled"
+      ? !!attempt.value.value.diagnostics.accessDenied
+      : /^(401|403|429)\b/.test(errorMessage(attempt.value.reason))),
+    pauseMs: workdayBatchPauseMs,
+  });
+  const workdayPaused = workdayPlan.stopped !== null;
+  const deferredWorkday = new Set<string>();
+  const plannedWorkday = new Map(dueWorkdayBoards.map((board, index) => [board.id, workdayPlan.results[index]] as const));
   const workdayChecks: import("./workday-continuity").WorkdayCheck[] = [];
   const workdayPostings: CandidateJob[] = [];
-  const workdayFetches = settledWorkdayFetches.map((result) => result.status === "fulfilled" ? result.value : ({ status: "rejected", reason: result.reason, durationMs: 0 } as const));
+  const workdayFetches = workdayBoards.map(board => {
+    const cooldown = cooldowns.get(board.id);
+    if (cooldown) return { status: "rejected", reason: new Error(`Cooldown until ${cooldown.nextAttemptAt}: ${cooldown.reason}`), durationMs: 0 } as const;
+    const planned = plannedWorkday.get(board.id)!;
+    if (planned.status === "fulfilled") return planned.value;
+    if (planned.status === "deferred") deferredWorkday.add(board.id);
+    return { status: "rejected", reason: new Error(planned.status === "deferred" ? planned.reason : errorMessage(planned.reason)), durationMs: 0 } as const;
+  });
   workdayFetches.forEach((result, index) => {
     const board = workdayBoards[index];
     if (result.status === "fulfilled") {
@@ -302,7 +322,7 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
       });
     } else {
       const message = errorMessage(result.reason);
-      const outcome: HealthOutcome = cooldowns.has(board.id) ? "cooldown" : /^429\b/.test(message) ? "rate_limited" : "unavailable";
+      const outcome: HealthOutcome = cooldowns.has(board.id) || deferredWorkday.has(board.id) ? "cooldown" : /^429\b/.test(message) ? "rate_limited" : "unavailable";
       recordWorkdayAttempt(workdaySchedule, board.host, outcome, new Date(), message,
         (result.reason as { retryAfterMs?: number })?.retryAfterMs);
       health.push({ name: `Workday: ${board.company}`, status: "failed", outcome, rows: 0 });
@@ -314,7 +334,7 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
 
   const savedRecovery = await readFile(path.join(root, "data/employer-recovery-state.json"), "utf8").then(value => JSON.parse(value) as RecoveryState).catch((error: NodeJS.ErrnoException) => {if (error.code === "ENOENT") return {}; throw error;});
   const workdayEvidence = currentWorkdayEvidence(workdayPostings, workdayChecks);
-  const recoveryGate = createWorkdayRequestGate(workdaySchedule);
+  const recoveryGate = createWorkdayRequestGate(workdaySchedule, fetch, () => new Date(), 150, { paused: workdayPaused });
   const recovery = await loadEmployerRecovery(recoverySeeds, savedRecovery, new Date(), recoveryGate.fetch, 500, {
     canRequest: recoveryGate.canRequest,
     previousJobs, seenUrls: candidates.map(job => job.applyUrl), workdayPostings, workdayChecks,
@@ -370,6 +390,7 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
     reviewedCareerObservations: [...reviewedCareers.observations, ...mirrors.observations, ...publicIndex.observations],
     retiredBoardIds: [...retiredBoardIds],
     workdaySchedule,
+    workdayPaused,
     workdayChecks,
     workdayEvidence,
     recoveryState: recovery.state,
