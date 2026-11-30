@@ -1,3 +1,4 @@
+import { reviewedWorkdaySiteMatcher } from "../lib/ingestion/reviewed-workday-sites";
 import test from "node:test";
 import assert from "node:assert/strict";
 import trust from "../data/company-trust.json";
@@ -60,4 +61,22 @@ test("reviewed Martin Marietta employer approval requires early career and the e
     url.replace('https:','http:'),'https://aggregator.example/job/1']) assert.equal(evaluate(bad).status,"quarantined");
   assert.equal(evaluate(url,"Senior Data Scientist").status,"quarantined");
   assert.equal(evaluate(url,"Data Scientist Intern","This position is unpaid.").status,"rejected");
+});
+
+test("reviewed Workday career sites establish employer identity only for the matching site and employer", () => {
+  const matches = reviewedWorkdaySiteMatcher([
+    {host: "snc.wd1.myworkdayjobs.com", site: "SNC_External_Career_Site", company: "Sierra Nevada Corporation"},
+    {host: "motorolasolutions.wd5.myworkdayjobs.com", site: "Careers", company: "Motorola Solutions"},
+  ]);
+  const snc = "https://snc.wd1.myworkdayjobs.com/SNC_External_Career_Site/job/Plano-TX/Engineering-Intern_R0012345";
+  assert.equal(matches({company: "Sierra Nevada Corporation", applyUrl: snc}), true);
+  assert.equal(matches({company: "Sierra Nevada Corp", applyUrl: snc}), true);
+  assert.equal(matches({company: "Motorola", applyUrl: "https://motorolasolutions.wd5.myworkdayjobs.com/en-US/Careers/job/Chicago-IL/Intern_R1"}), true);
+  // A different brand on the same tenant, another site, an unreviewed tenant or a non-job page stays held.
+  assert.equal(matches({company: "Juniper Networks", applyUrl: snc}), false);
+  assert.equal(matches({company: "Sierra Nevada Corporation", applyUrl: snc.replace("SNC_External_Career_Site", "Other_Site")}), false);
+  assert.equal(matches({company: "Sierra Nevada Corporation", applyUrl: snc.replace("snc.wd1", "other.wd1")}), false);
+  assert.equal(matches({company: "Sierra Nevada Corporation", applyUrl: "https://snc.wd1.myworkdayjobs.com/SNC_External_Career_Site"}), false);
+  assert.equal(matches({company: "Sierra Nevada Corporation", applyUrl: snc.replace("https:", "http:")}), false);
+  assert.equal(matches({company: "Sierra Nevada Corporation", applyUrl: "not a url"}), false);
 });

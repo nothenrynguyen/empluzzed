@@ -50,6 +50,8 @@ import { isListingUnavailable, verifyListing, type ListingHealthFile } from "../
 import { classifyRoleTags, getJobRoleTags } from "../lib/role-areas";
 import type { SourceCatalog } from "../lib/source-catalog";
 import { canonicalizeUrl, jobIdentity, opportunityIdentity, normalizeDisplayText, stableJobId } from "../lib/source-normalization";
+import { reviewedWorkdaySiteMatcher } from "../lib/ingestion/reviewed-workday-sites";
+import type { WorkdayBoardSeed } from "../lib/workday";
 
 const employerPageEvidenceAt = (row: import("../lib/source-normalization").CandidateJob) => careerPageEvidenceAt(row) ?? mirrorEvidenceAt(row) ?? publicIndexEvidenceAt(row);
 
@@ -112,6 +114,8 @@ async function main() {
   const workdayCache: WorkdayContinuity = await readFile(path.join(root, "data/workday-continuity.json"), "utf8").then(value => JSON.parse(value)).catch((error: NodeJS.ErrnoException) => {if (error.code === "ENOENT") return {}; throw error;});
   const continuityData = JSON.parse(await readFile(path.join(root, "data/employer-continuity.json"), "utf8")) as EmployerContinuity;
   const hasPriorAdmission = continuityMatcher(continuityData);
+  // Roadmap C9: identity from an owner-reviewed Workday career site; availability gates are unchanged.
+  const reviewedWorkdaySite = reviewedWorkdaySiteMatcher(JSON.parse(await readFile(path.join(root, "data/workday-boards.json"), "utf8")) as WorkdayBoardSeed[]);
   const continuityLive = (candidate: import("../lib/source-normalization").CandidateJob) => {
     if (!hasPriorAdmission(candidate)) return false;
     if (isRecoveryLive(candidate)) return true;
@@ -184,7 +188,7 @@ async function main() {
   const verificationCandidates = candidates.filter(candidate => {
     const decision = evaluateCompanyQuality({ name: candidate.company, h1bApprovals: candidate.h1bApprovals, title: candidate.title, applyUrl: candidate.applyUrl }, candidate.rawText, registry, trustRegistry);
     return getJobLocationMetadata(candidate).eligible && classifyRoleTags(candidate).length > 0 && !getFreshnessRejection(candidate)
-      && (decision.status === "approved" || decision.coverageExceptionAllowed && (currentBoardEvidence(candidate) || continuityLive(candidate) || trustedCompanies.has(normalizeCompanyName(candidate.company))));
+      && (decision.status === "approved" || decision.coverageExceptionAllowed && (currentBoardEvidence(candidate) || continuityLive(candidate) || reviewedWorkdaySite(candidate) || trustedCompanies.has(normalizeCompanyName(candidate.company))));
   });
   const sourceTargets = buildSourceVerificationTargets(catalog.sources, verificationCandidates, previousJobs, savedSourceTargets);
   for (const candidate of candidates) {
@@ -311,8 +315,10 @@ async function main() {
       registry,
       trustRegistry,
     );
-    const continuityAdmission = decision.status === "quarantined" && decision.coverageExceptionAllowed === true && (currentBoardEvidence(candidate) || continuityLive(candidate));
+    const liveEmployerEvidence = currentBoardEvidence(candidate) || continuityLive(candidate);
+    const continuityAdmission = decision.status === "quarantined" && decision.coverageExceptionAllowed === true && (liveEmployerEvidence || reviewedWorkdaySite(candidate));
     decision = admitWithCurrentEmployerEvidence(decision, continuityAdmission);
+    if (continuityAdmission && !liveEmployerEvidence) decision = {...decision, reason: "Reviewed Workday career site and matching employer name; workforce size is not an admission requirement."};
     if (decision.status === "rejected") {
       screening.record(candidate.applyUrl, "employer");
       rejectedCount += 1;

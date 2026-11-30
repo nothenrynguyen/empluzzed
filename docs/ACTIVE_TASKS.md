@@ -1,6 +1,6 @@
 # Active project tasks
 
-November 30 Workday measurement: direct Workday is denied, but feeds still list Workday-hosted jobs. Of 1,590 lost since November 10, 944 left every source and 556 are held only on employer identity (587 identity holds sit on reviewed Workday sites). Owner decision pending on roadmap C9. See [measurement](WORKDAY_FEED_COVERAGE_2026-11-30.md).
+November 30 Workday measurement: direct Workday is denied, but feeds still list Workday-hosted jobs. Of 1,590 lost since November 10, 944 left every source and 556 are held only on employer identity (587 identity holds sit on reviewed Workday sites). Owner chose C9 option 1 (reviewed Workday site identity); implemented and awaiting the first hosted run after merge. See [measurement](WORKDAY_FEED_COVERAGE_2026-11-30.md).
 
 November 30 C2 Workday canary retry is merged to `main` in PR #7 (`4cd81a14`); hosted observation pending. One due host is probed per run; fan-out happens in small spaced batches only after Workday accepts it, and any 401/403/429 pauses all Workday requests for that run. Backoffs carry stable per-host jitter. All 296 tests, types, lint and export pass. Next: owner review and merge, then watch the healthy Workday count for three days (see [C2](../ROADMAP.md#milestones)).
 
