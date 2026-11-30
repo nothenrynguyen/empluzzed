@@ -1,5 +1,52 @@
 # empluzzed Roadmap
 
+## Top Priority: Expand Daily Job Coverage
+
+Owner-set priority as of November 30, 2026. This section supersedes "Candidate next work" for sequencing. Every milestone must stay inside [COST_POLICY.md](COST_POLICY.md): existing public-repo GitHub Actions on standard runners, the existing Cloudflare Workers Free scheduler, Vercel Hobby and committed JSON only. No paid sources, proxies, APIs, databases or plan upgrades; no bypassing rate limits or access controls; no loosening of screening or evidence rules to inflate counts. When a milestone is implemented, mark its checkbox `[x]` with the date and evidence link in the same PR.
+
+**Baseline (checked November 30, 2026, from `data/refresh-report.json` on `main`):**
+
+- 6,056 current jobs, 684 held internally. Current inventory has drifted down from 6,207 (November 27) to 6,056.
+- Tracked additions per day, summed over hourly refreshes: Nov 26: 97, Nov 27: 127, Nov 28: 55, Nov 29: 17, Nov 30 (partial): 21. Removals on Nov 28 and Nov 30 exceeded additions.
+- **Workday collection is 0/58 healthy in every sampled refresh since at least November 26.** All 58 hosts sit at the maximum backoff (10 failures, HTTP 429) with identical cooldown expiries, so they all retry in the same burst and fail together.
+- The trusted Workday feed observed 1,706 rows: 1,691 expired, 0 admitted.
+- 6,741 opportunities wait on verification. 6,215 are blocked on employer identity, led by Dreamwork (1,575) and Vansh (1,414). The `source_redirects` budget is 100 requests per run.
+- 932 boards are refreshed against a hard limit of 1,000 (`MAX_REFRESH_BOARDS`), so only 68 boards of headroom remain.
+- Unique intake is 18,992 opportunities; the earlier doubling target (about 37,500) remains open.
+
+**Goal:** raise the 7-day average of newly verified current listings per day above the baseline while net inventory stops declining, without lowering quality gates.
+
+### Milestones
+
+- [ ] **C1. Daily coverage metric.** Add a per-Pacific-day rollup (verified additions, removals by category, net current change, Workday healthy count, verification requests used) to the committed refresh output or `public/insights-history.json`, bounded like the existing history. Record the baseline above as day zero. *Done when:* a single file answers "how many verified jobs did we add yesterday, and from which source family," and it is checked in each refresh.
+- [ ] **C2. Restore Workday collection without evading limits.** Replace the synchronized retry with a canary-first schedule: after cooldown, probe one Workday host; fan out to the rest only if it succeeds, in small spaced batches, honoring `Retry-After`. Spread cooldown expiries with jitter so 58 hosts never retry in one burst. Keep per-run request caps; no proxies or IP rotation. *Done when:* at least 40 of 58 Workday sources report healthy on three consecutive days, or a documented check shows the 429s persist even with single paced requests (then record Workday as provider-blocked and move effort to C3 to C5).
+- [ ] **C3. Revalidate the trusted Workday feed.** After C2, re-check the 1,691 expired trusted-feed rows against live Workday postings within existing caps, and admit only rows with current employer evidence. *Done when:* trusted-feed admissions are above zero with evidence, and expired rows age out instead of accumulating.
+- [ ] **C4. Drain the employer-identity backlog in measured steps.** Raise the `source_redirects` budget from 100 to 150, observe 48 hours of verified results per request and run duration, then step to 200 only if yield holds and the job stays well under the 15-minute timeout (current runs take about 2 to 4 minutes). Prioritize Dreamwork and Vansh rows that map to already-reviewed employer boards. *Done when:* the employer-identity backlog falls by at least 1,000 opportunities with no rise in quarantine or rejected-on-review rates.
+- [ ] **C5. Add direct ATS boards with a raised, reviewed board cap.** Review the queued `boardAdmissions` proposals and discovered-but-unretained boards (534 discovered, 340 retained) on Greenhouse, Ashby, Lever and SmartRecruiters, in weekly batches of up to 25 boards with permission review. Before the 1,000-board cap binds, measure per-board request time and raise `MAX_REFRESH_BOARDS` only with evidence that runs stay under the timeout. *Done when:* at least 50 new reviewed boards are live and each batch's net verified additions are recorded.
+- [ ] **C6. Keep healthy additions publishing.** The coverage guard blocked publication on November 24 and 25 over unexplained removals. Keep the guard, but make sure each removal carries a category (closed, scope, pending, source unavailable) so that a Workday outage cannot hold back verified additions from healthy sources. *Done when:* a week passes with no publication blocked by removals that later prove to be source-unavailable.
+- [ ] **C7. Update deprecated workflow actions.** Every run warns that `actions/checkout@v4`, `actions/setup-node@v4` and `actions/github-script@v7` target Node.js 20 and are being forced onto Node.js 24. Move them (and `actions/upload-artifact@v4`) to their current Node 24 majors before the forced runtime becomes a hard failure. *Done when:* runs show no Node.js 20 deprecation annotations.
+- [ ] **C8. Weekly coverage review.** Each week, compare the 7-day average from C1 with the prior week and record which milestone produced the change in a dated `docs/COVERAGE_*` note. *Done when:* four consecutive weekly notes exist; then reset targets.
+
+Sequencing: C1 and C7 are small and go first. C2 is the largest lever. C4 and C5 can proceed in parallel with C2 because they do not depend on Workday.
+
+### Sync workflow health check (November 30, 2026)
+
+Checked GitHub Actions history for `sync-jobs.yml`, `maintain-sources.yml` and `run-source-maintenance.yml`.
+
+- **No credential or token failures.** Every run after the November 25, 13:17 UTC failure has succeeded, including the hourly scheduler dispatches (latest 10:17 UTC, November 30) and source maintenance. The USAJOBS source reports `ok`, so `USAJOBS_API_KEY` and `USAJOBS_EMAIL` are valid. The scheduler's fine-grained `GITHUB_ACTIONS_TOKEN` is dispatching successfully and, per [hourly refresh operations](docs/HOURLY_REFRESH.md), is non-expiring. Maintenance uses the automatic `github.token`, which does not expire.
+- **Earlier failures were not token-related.** The November 17 to 18 and November 24 to 25 failures were Workday 429s, an HTTP-parser crash and coverage-guard blocks, each documented in its linked repair note.
+- **"Success" hides degraded collection.** Each refresh reports `status: degraded` because all 58 Workday sources are in 429 cooldown (see C2). The workflow is designed not to fail on source warnings, so this shows only in [issue 3](https://github.com/nothenrynguyen/empluzzed/issues/3), which stays open until a fully healthy refresh.
+- **Upcoming risk:** Node.js 20 action deprecation (see C7).
+
+**Owner actions:**
+
+1. No token renewal is needed now.
+2. Optional security step: in GitHub Settings, Developer settings, Fine-grained tokens, confirm the scheduler token is still limited to this one repository with Actions write only. Its scope was set when the repository was named `app-expo`, and fine-grained tokens follow the renamed repository. Consider replacing the non-expiring token with one that expires (for example in 1 year) and adding a calendar reminder; the replacement steps are in [hourly refresh operations](docs/HOURLY_REFRESH.md).
+3. Approve the C7 workflow update and the C2 Workday retry change as separate code PRs. This PR only changes documentation.
+4. Expect issue 3 to stay open until Workday recovers; no action is needed on it.
+
+## Status log
+
 November 25 approved closeout complete. Code `aace2325` and accepted snapshot `a368b742` are hosted/live-verified: 5,984 current jobs / 659 holds. The 29-row change is 28 exact duplicates removed plus two distinct removals and one addition. Pilot retention is 134/137 new and 64/69 prior; all 177 retained SmartRecruiters published IDs have valid compatibility aliases. All 290 tests, types, lint/export passed. Git is pinned to `nothenrynguyen`; unrelated root work is untouched. Stop after this documentation publication. Broader coverage expansion and intake doubling remain open. See [closeout evidence and future next steps](docs/COVERAGE_ITERATION_2026-11-25_I.md). Earlier checkpoints below are historical.
 
 November 25 iteration H verifies 19 more public internships across NBCUniversal and Bosch Canada, supports native metadata-confirmed plural internship groups, and adds queue-allocation metrics without changing selection or caps. All 286 tests, types, lint/export pass. Growth pilots total 137 local candidates, not published gains. The 05:17 normal run verifies 20 native omission checks but internship publication still blocks at 121 unexplained removals; early-career coverage passes. See [current action list and evidence](docs/COVERAGE_ITERATION_2026-11-25_H.md).
