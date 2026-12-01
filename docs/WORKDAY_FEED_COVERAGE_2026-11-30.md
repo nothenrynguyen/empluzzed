@@ -59,4 +59,15 @@ The owner approved the conservative form of option 2, and direct Workday collect
 - Dated listing: until 30 days after the earliest posting date ever seen for it (was the earlier of 7 days from first sighting and 14 days from posting).
 - Undated listing: 3 days from first sighting, or 30 days from first sighting while feeds from at least two different repository owners list it in the same refresh.
 
-Deadlines derive only from the first sighting and the earliest date, so refetches, reposted dates, renamed titles and several lists from one owner never extend them. All other gates (employer identity, role, location, permissions, closures) are unchanged. Expected effect: most of the 518 availability-only holds return; the hosted count is recorded after the first refresh.
+Deadlines derive only from the first sighting and the earliest date, so refetches, reposted dates, renamed titles and several lists from one owner never extend them. All other gates (employer identity, role, location, permissions, closures) are unchanged. ### Hosted result (December 1, 17:25 UTC, run 46702342014, snapshot `a62eb93`)
+
+The refresh succeeded with zero Workday requests (58 sources and 58 boards reported as disabled). The new rule made 175 feed rows eligible but admitted only 4 jobs: Workday-hosted live jobs stayed at 1,160 and availability holds went from 864 to 859 rows. Of the 568 unique Workday jobs still held on availability:
+
+| Why the feed rule does not apply | Jobs |
+|---|---|
+| Listed only by feeds not opted into the fallback (Aprameya 300, which is deliberately `requireLiveListing`; Keryx 54) | 325 |
+| Dated, but posted more than 30 days ago | 140 |
+| Undated, listed by only one repository owner | 61 |
+| Dated within 30 days (blocked by another gate) | 42 |
+
+So the conservative option 2 is in place but is not the main lever. The remaining levers are owner decisions: opt Aprameya and Keryx into the fallback (Aprameya was made strict on purpose), or lengthen the dated window.
