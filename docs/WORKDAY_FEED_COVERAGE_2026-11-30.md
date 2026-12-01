@@ -74,4 +74,6 @@ So the conservative option 2 is in place but is not the main lever. The remainin
 
 ## Aprameya and Keryx opted in (December 1)
 
-On job sites the collector can still verify, 98 of 852 checked Aprameya listings (about 11%) and 47 of 659 Keryx listings (about 7%) were already closed. With direct Workday retired, their strict live-listing requirement could never pass for Workday jobs, so the owner approved opting all active Aprameya and Keryx feeds into the Workday feed fallback, under the same 30-day posting limit. Their non-Workday listings still need positive employer checks. Hosted count pending.
+On job sites the collector can still verify, 98 of 852 checked Aprameya listings (about 11%) and 47 of 659 Keryx listings (about 7%) were already closed. With direct Workday retired, their strict live-listing requirement could never pass for Workday jobs, so the owner approved opting all active Aprameya and Keryx feeds into the Workday feed fallback, under the same 30-day posting limit. Their non-Workday listings still need positive employer checks.
+
+Hosted result (run 46720558118, snapshot `0822c8a`, 18:58 UTC): the feed fallback admitted 298 jobs (was 4). Current jobs rose from 6,178 to 6,458, Workday-hosted live jobs from 1,160 to 1,455, and held jobs fell from 681 to 614.
