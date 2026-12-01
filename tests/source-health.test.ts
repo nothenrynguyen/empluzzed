@@ -87,6 +87,7 @@ test("collector excludes retired application URLs while preserving unrelated fee
 });
 
 test("collector persists a rate limit and makes zero board requests during the next refresh cooldown", async () => {
+  process.env.WORKDAY_DIRECT_COLLECTION = "on";
   const root = await mkdtemp(path.join(tmpdir(), "empluzzed-workday-health-"));
   const original = globalThis.fetch;
   let calls = 0;
@@ -125,10 +126,11 @@ test("collector persists a rate limit and makes zero board requests during the n
     assert.ok(fourth.workdaySchedule);
     assert.equal(fourth.workdaySchedule["example.wd1.myworkdayjobs.com"].failures, 2);
     assert.ok(Date.parse(fourth.workdaySchedule["example.wd1.myworkdayjobs.com"].nextAttemptAt) > Date.now() + 3 * 3_600_000);
-  } finally {globalThis.fetch = original; await rm(root, {recursive: true, force: true});}
+  } finally {delete process.env.WORKDAY_DIRECT_COLLECTION; globalThis.fetch = original; await rm(root, {recursive: true, force: true});}
 });
 
 test("collector probes one Workday host and defers the rest when the canary is rate limited", async () => {
+  process.env.WORKDAY_DIRECT_COLLECTION = "on";
   const root = await mkdtemp(path.join(tmpdir(), "empluzzed-workday-canary-"));
   const original = globalThis.fetch;
   const hosts: string[] = [];
@@ -146,6 +148,36 @@ test("collector probes one Workday host and defers the rest when the canary is r
     assert.equal(workday.filter(record => record.outcome === "cooldown").every(record => record.requestCount === 0), true);
     // Deferred hosts keep no new failure, so the next run probes one host again.
     assert.equal(Object.keys(result.workdaySchedule!).length, 1);
+  } finally {delete process.env.WORKDAY_DIRECT_COLLECTION; globalThis.fetch = original; await rm(root, {recursive: true, force: true});}
+});
+
+test("disabled direct Workday makes no Workday requests, keeps outage holds and does not degrade the refresh", async () => {
+  delete process.env.WORKDAY_DIRECT_COLLECTION;
+  const root = await mkdtemp(path.join(tmpdir(), "empluzzed-workday-disabled-"));
+  const original = globalThis.fetch;
+  const hosts: string[] = [];
+  try {
+    await mkdir(path.join(root, "data"));
+    await writeFile(path.join(root, "data/source-licenses.json"), JSON.stringify({repositories: []}));
+    await writeFile(path.join(root, "data/workday-boards.json"), JSON.stringify(["one", "two"].map(tenant =>
+      ({host: `${tenant}.wd1.myworkdayjobs.com`, tenant, site: "Careers", company: tenant, searchTerms: ["intern"]}))));
+    globalThis.fetch = async input => {hosts.push(new URL(String(input instanceof Request ? input.url : input)).hostname); return new Response(null, {status: 500});};
+    const result = await loadCandidates(root, []);
+    assert.deepEqual(hosts.filter(host => host.endsWith(".myworkdayjobs.com")), []);
+    assert.equal(result.workdayPaused, true);
+    assert.deepEqual(result.workdaySchedule, {});
+    const boards = result.boardRegistry.filter(record => record.provider === "workday");
+    // Still recorded as failed, so prior Workday jobs are held rather than closed.
+    assert.deepEqual(boards.map(record => [record.status, record.outcome]), [["failed", "disabled"], ["failed", "disabled"]]);
+    const report = buildRefreshReport({ startedAt: new Date(), sourceDiagnostics: [
+      {name: "Feed", kind: "markdown", status: "ok", rows: 5, durationMs: 1, requestCount: 1},
+      ...result.sourceDiagnostics.filter(record => record.kind === "workday")],
+      boardDiagnostics: boards, verificationDiagnostics: [], candidates: 0, accepted: 0, quarantined: 0, rejected: 0,
+      preservedFromLastHealthySnapshot: 0, checksAttempted: 0, checksCompleted: 0, knownClosed: 0 });
+    assert.equal(report.status, "healthy");
+    assert.deepEqual([report.sources.healthy, report.sources.failed, report.sources.disabled], [1, 0, 2]);
+    assert.deepEqual([report.boards.failed, report.boards.disabled], [0, 2]);
+    assert.equal(countHealth(boards).total, 0);
   } finally {globalThis.fetch = original; await rm(root, {recursive: true, force: true});}
 });
 

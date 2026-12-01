@@ -21,11 +21,16 @@ type RefreshReportInput = {
 
 export function buildRefreshReport(input: RefreshReportInput): RefreshReport {
   const completedAt = input.completedAt ?? new Date();
-  const failedSources = input.sourceDiagnostics.filter((source) => source.status === "failed").length;
-  const emptySources = input.sourceDiagnostics.filter((source) => source.status === "ok" && source.rows === 0).length;
-  const failedBoards = input.boardDiagnostics.filter((board) => board.status === "failed").length;
-  const allSourcesFailed = input.sourceDiagnostics.length > 0 && failedSources === input.sourceDiagnostics.length;
-  const incomplete = [...input.sourceDiagnostics, ...input.boardDiagnostics]
+  // Intentionally disabled sources are reported but neither healthy nor failed.
+  const activeSources = input.sourceDiagnostics.filter(source => source.outcome !== "disabled");
+  const activeBoards = input.boardDiagnostics.filter(board => board.outcome !== "disabled");
+  const disabledSources = input.sourceDiagnostics.length - activeSources.length;
+  const disabledBoards = input.boardDiagnostics.length - activeBoards.length;
+  const failedSources = activeSources.filter((source) => source.status === "failed").length;
+  const emptySources = activeSources.filter((source) => source.status === "ok" && source.rows === 0).length;
+  const failedBoards = activeBoards.filter((board) => board.status === "failed").length;
+  const allSourcesFailed = activeSources.length > 0 && failedSources === activeSources.length;
+  const incomplete = [...activeSources, ...activeBoards]
     .some(record => (record.outcome && record.outcome !== "healthy") || !!record.detailFailures);
 
   return {
@@ -38,8 +43,9 @@ export function buildRefreshReport(input: RefreshReportInput): RefreshReport {
     status: allSourcesFailed ? "failed" : failedSources > 0 || failedBoards > 0 || emptySources > 0 || incomplete ? "degraded" : "healthy",
     sources: {
       total: input.sourceDiagnostics.length,
-      healthy: input.sourceDiagnostics.length - failedSources,
+      healthy: activeSources.length - failedSources,
       failed: failedSources,
+      disabled: disabledSources,
       empty: emptySources,
       requestCount: input.sourceDiagnostics.reduce((total, source) => total + source.requestCount, 0),
       durationMs: input.sourceDiagnostics.reduce((total, source) => total + source.durationMs, 0),
@@ -47,8 +53,9 @@ export function buildRefreshReport(input: RefreshReportInput): RefreshReport {
     },
     boards: {
       total: input.boardDiagnostics.length,
-      healthy: input.boardDiagnostics.length - failedBoards,
+      healthy: activeBoards.length - failedBoards,
       failed: failedBoards,
+      disabled: disabledBoards,
       requestCount: input.boardDiagnostics.reduce((total, board) => total + (board.requestCount ?? ((board.listRequests ?? 1) + (board.detailRequests ?? 0) + (board.retryRequests ?? 0))), 0),
       retryRequests: input.boardDiagnostics.reduce((total, board) => total + (board.retryRequests ?? 0), 0),
       detailFailures: input.boardDiagnostics.reduce((total, board) => total + (board.detailFailures ?? 0), 0),

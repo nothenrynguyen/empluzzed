@@ -78,6 +78,7 @@ export type RefreshReport = {
     total: number;
     healthy: number;
     failed: number;
+    disabled?: number;
     empty: number;
     requestCount: number;
     durationMs: number;
@@ -87,6 +88,7 @@ export type RefreshReport = {
     total: number;
     healthy: number;
     failed: number;
+    disabled?: number;
     requestCount: number;
     retryRequests: number;
     detailFailures: number;
