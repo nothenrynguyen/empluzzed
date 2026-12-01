@@ -1,4 +1,4 @@
-import { preserveEmployerJobIds, collectJobIdAliases } from "../lib/ingestion/preserve-job-ids";
+import { preserveEmployerJobIds, collectJobIdAliases, releaseConflictingAliasClaims } from "../lib/ingestion/preserve-job-ids";
 import { careerPageEvidenceAt, needsCareerPageEvidence } from "../lib/ingestion/reviewed-career-pages";
 import { mirrorEvidenceAt } from "../lib/ingestion/employer-mirrors";
 import { publicIndexEvidenceAt } from "../lib/ingestion/public-career-index";
@@ -508,6 +508,12 @@ async function main() {
   };
   let proposedChanges = buildListingChanges(changeInput);
   let awaitingVerification = buildOutageHolds(previousJobs, proposedChanges, observationTime, lastPositiveAt);
+  const releasedCurrent = releaseConflictingAliasClaims(jobs, publishedJobIdAliases);
+  const releasedHeld = releaseConflictingAliasClaims(awaitingVerification, publishedJobIdAliases);
+  jobs = releasedCurrent.jobs;
+  awaitingVerification = releasedHeld.jobs;
+  for (const row of [...releasedCurrent.released, ...releasedHeld.released])
+    console.warn(`Kept published job ID alias ${row.oldId} -> ${row.publishedTarget}; dropped conflicting claim from ${row.claimedBy}.`);
   const publicationAliases = collectJobIdAliases([...jobs, ...awaitingVerification], publishedJobIdAliases);
   jobs = availabilityInventory(jobs, awaitingVerification, publicationAliases);
   const datedPublication=planPublicationDates(jobs,awaitingVerification,previous?.jobs??[],publicationDates,snapshot.generatedAt,publicationAliases);

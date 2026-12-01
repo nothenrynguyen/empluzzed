@@ -4,7 +4,7 @@ import type { PublicJob } from "../lib/jobs";
 import { classifyRoleTags, getJobRoleTags } from "../lib/role-areas";
 import { workdayOpportunityIdentity } from "../lib/workday-identity";
 import { deduplicateCrossSourceJobs } from "../lib/job-dedup";
-import { preserveWorkdayJobIds, collectJobIdAliases } from "../lib/ingestion/preserve-job-ids";
+import { preserveWorkdayJobIds, collectJobIdAliases, releaseConflictingAliasClaims } from "../lib/ingestion/preserve-job-ids";
 import { buildListingChanges } from "../lib/ingestion/listing-changes";
 import { assessCoverage } from "../lib/ingestion/coverage-guard";
 import { registerJobIdAliases, canonicalJobId, jobIdAliasesVersion, resolveSnapshotJobIds } from "../lib/job-id-aliases";
@@ -61,6 +61,26 @@ test("Workday aliases and title corrections retain IDs; distinct sites and requi
   assert.equal(preserveLastKnownGoodJobs(current, [{ ...jrExternal, applyUrl: url("JR12345", "external", undefined, "en-US/") }], j => j), 0);
   const external = job("current-id", url(undefined, "northrop_grumman_external_site", undefined, "en-US/"));
   assert.ok(preserveWorkdayJobIds([external], [external])[0].previousIds?.includes("497acd3e95f7a3331ad560b4"));
+});
+
+test("a published alias keeps its target when a later refresh attaches the old ID to another job", () => {
+  // 2026-12-01: an aggregator row's ID was published as an alias of one Salesforce
+  // posting, then a later dedup merged that row into a different job. Every hourly
+  // refresh crashed until the published alias was treated as authoritative.
+  const published = { "aggregator-row": "original-target" };
+  const original = { ...job("original-target"), previousIds: ["aggregator-row"] };
+  const other = { ...job("new-target", url("JR99999")), previousIds: ["aggregator-row", "other-old"] };
+  assert.throws(() => collectJobIdAliases([original, other], published), /Conflicting/);
+  const { jobs, released } = releaseConflictingAliasClaims([original, other], published);
+  assert.deepEqual(released, [{ oldId: "aggregator-row", publishedTarget: "original-target", claimedBy: "new-target" }]);
+  assert.deepEqual(jobs[0], original);
+  assert.deepEqual(jobs[1].previousIds, ["other-old"]);
+  assert.deepEqual(collectJobIdAliases(jobs, published), { "aggregator-row": "original-target", "other-old": "new-target" });
+  const [lone] = releaseConflictingAliasClaims([{ ...job("new-target"), previousIds: ["aggregator-row"] }], published).jobs;
+  assert.equal(lone.previousIds, undefined);
+  // Unpublished IDs claimed by two jobs in one refresh stay ambiguous and still fail.
+  const unpublished = [{ ...job("a"), previousIds: ["x"] }, { ...job("b"), previousIds: ["x"] }];
+  assert.throws(() => collectJobIdAliases(releaseConflictingAliasClaims(unpublished, {}).jobs, {}), /Conflicting/);
 });
 
 test("alias URL changes do not become lost opportunities or trip coverage guards, but closures remain removals", () => {
