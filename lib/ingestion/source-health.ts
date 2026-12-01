@@ -1,9 +1,12 @@
-export type HealthOutcome = "healthy" | "partial" | "rate_limited" | "unavailable" | "cooldown";
+// "disabled" marks a source that is intentionally not requested. It is left out
+// of health counts and does not make a refresh degraded.
+export type HealthOutcome = "healthy" | "partial" | "rate_limited" | "unavailable" | "cooldown" | "disabled";
 export type HealthCounts = { total: number; healthy: number; partial: number; rate_limited: number; unavailable: number; cooldown: number };
 
-export function countHealth(records: Array<{ status: "ok" | "failed"; outcome?: HealthOutcome; detailFailures?: number }>): HealthCounts {
+export function countHealth(all: Array<{ status: "ok" | "failed"; outcome?: HealthOutcome; detailFailures?: number }>): HealthCounts {
+  const records = all.filter(record => record.outcome !== "disabled");
   const counts: HealthCounts = { total: records.length, healthy: 0, partial: 0, rate_limited: 0, unavailable: 0, cooldown: 0 };
-  for (const record of records) counts[record.outcome ?? (record.status === "failed" ? "unavailable" : record.detailFailures ? "partial" : "healthy")]++;
+  for (const record of records) counts[(record.outcome as Exclude<HealthOutcome, "disabled"> | undefined) ?? (record.status === "failed" ? "unavailable" : record.detailFailures ? "partial" : "healthy")]++;
   return counts;
 }
 

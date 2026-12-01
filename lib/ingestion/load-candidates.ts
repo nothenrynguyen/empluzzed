@@ -1,4 +1,5 @@
 import { parseEngineJobs } from "./engine-source";
+import { workdayDirectCollectionEnabled, WORKDAY_DISABLED_MESSAGE } from "./workday-direct";
 import { parseCyberSource } from "./cyber-source";
 import { loadReviewedUsaJobs } from "./usajobs";
 import { readFile, writeFile, rename } from "node:fs/promises";
@@ -259,7 +260,8 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
   }));
   // Canary-first: probe one due host, fan out in small spaced batches only if
   // Workday accepts it, and stop every remaining request on 401, 403 or 429.
-  const dueWorkdayBoards = workdayBoards.filter(board => !cooldowns.has(board.id));
+  const workdayEnabled = workdayDirectCollectionEnabled();
+  const dueWorkdayBoards = workdayEnabled ? workdayBoards.filter(board => !cooldowns.has(board.id)) : [];
   const workdayPlan = await runWorkdayCanaryPlan(dueWorkdayBoards, {
     hostOf: board => board.host,
     state: workdaySchedule,
@@ -269,12 +271,15 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
       : /^(401|403|429)\b/.test(errorMessage(attempt.value.reason))),
     pauseMs: workdayBatchPauseMs,
   });
-  const workdayPaused = workdayPlan.stopped !== null;
+  // Disabled also pauses every other Workday request in this run (posting
+  // checks and employer link recovery) through the shared request gate.
+  const workdayPaused = !workdayEnabled || workdayPlan.stopped !== null;
   const deferredWorkday = new Set<string>();
   const plannedWorkday = new Map(dueWorkdayBoards.map((board, index) => [board.id, workdayPlan.results[index]] as const));
   const workdayChecks: import("./workday-continuity").WorkdayCheck[] = [];
   const workdayPostings: CandidateJob[] = [];
   const workdayFetches = workdayBoards.map(board => {
+    if (!workdayEnabled) return { status: "rejected", reason: new Error(WORKDAY_DISABLED_MESSAGE), durationMs: 0 } as const;
     const cooldown = cooldowns.get(board.id);
     if (cooldown) return { status: "rejected", reason: new Error(`Cooldown until ${cooldown.nextAttemptAt}: ${cooldown.reason}`), durationMs: 0 } as const;
     const planned = plannedWorkday.get(board.id)!;
@@ -322,8 +327,8 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
       });
     } else {
       const message = errorMessage(result.reason);
-      const outcome: HealthOutcome = cooldowns.has(board.id) || deferredWorkday.has(board.id) ? "cooldown" : /^429\b/.test(message) ? "rate_limited" : "unavailable";
-      recordWorkdayAttempt(workdaySchedule, board.host, outcome, new Date(), message,
+      const outcome: HealthOutcome = !workdayEnabled ? "disabled" : cooldowns.has(board.id) || deferredWorkday.has(board.id) ? "cooldown" : /^429\b/.test(message) ? "rate_limited" : "unavailable";
+      if (workdayEnabled) recordWorkdayAttempt(workdaySchedule, board.host, outcome, new Date(), message,
         (result.reason as { retryAfterMs?: number })?.retryAfterMs);
       health.push({ name: `Workday: ${board.company}`, status: "failed", outcome, rows: 0 });
       const requestCount = (result.reason as { requestCount?: number })?.requestCount ?? 0;
