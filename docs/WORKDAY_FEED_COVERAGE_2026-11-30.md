@@ -36,3 +36,18 @@ Of the 1,927 identity holds, 587 are on the 58 Workday sites that are already re
 3. **Review more Workday tenants.** 1,340 identity holds sit on 346 Workday tenants that are not reviewed. Reviewing the largest (for example T-Mobile, CIBC, Nissan, AtkinsRéalis, Cox, Barclays) extends option 1 site by site.
 
 The 944 jobs gone from every source are not recoverable and need no action.
+
+## Result after option 1 (December 1)
+
+Option 1 merged as `cb668f8d` (PR #8). Comparing the refresh before it (`d742e62e`, 00:21 UTC) with the first refresh after it (`d0af48f2`, 01:20 UTC):
+
+| Measure | Before | After |
+|---|---|---|
+| Current jobs | 6,062 | 6,201 |
+| Additions in the refresh | 8 | 169 |
+| Workday-hosted jobs live | 969 | 1,101 |
+| Workday jobs held on employer identity | 1,921 | 1,448 |
+| Identity holds on reviewed Workday sites | 587 | 114 |
+| Workday jobs held only on availability | 271 | 518 |
+
+72 Workday jobs were published for the first time, led by CACI (19), Sierra Nevada Corporation (15), ASML (7) and Johnson & Johnson (5); the rest returned with their earlier first-published dates. About 247 jobs moved from the identity hold to the availability hold: their employer is now confirmed, but no current evidence shows they are still open. Option 2 would address them and remains an owner decision.
