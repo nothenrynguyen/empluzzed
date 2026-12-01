@@ -54,10 +54,34 @@ export function preserveEmployerJobIds(current: PublicJob[], previous: PublicJob
   return preserveSmartRecruitersJobIds(preserveWorkdayJobIds(current, previous), previous);
 }
 
+// A published alias is a promise to saved records: once an old ID points at a
+// job, it keeps pointing there. A later refresh can still attach the same old
+// ID to a different job (for example, an aggregator row that dedup merges into
+// a different employer posting than before). Such a claim is dropped from the
+// new job instead of halting every refresh. Two new claims on an old ID that
+// has no published alias remain ambiguous and still fail in collectJobIdAliases.
+export function releaseConflictingAliasClaims(jobs: PublicJob[], existing: Record<string, string>) {
+  const released: { oldId: string; publishedTarget: string; claimedBy: string }[] = [];
+  const result = jobs.map(job => {
+    if (!job.previousIds?.length) return job;
+    const kept = job.previousIds.filter(old => {
+      const target = existing[old];
+      if (!target || target === job.id) return true;
+      released.push({ oldId: old, publishedTarget: target, claimedBy: job.id });
+      return false;
+    });
+    if (kept.length === job.previousIds.length) return job;
+    const next = { ...job };
+    delete next.previousIds;
+    return kept.length ? { ...next, previousIds: kept } : next;
+  });
+  return { jobs: result, released };
+}
+
 export function collectJobIdAliases(jobs: PublicJob[], existing: Record<string, string>) {
   const aliases = { ...existing };
   for (const job of jobs) for (const old of job.previousIds ?? []) {
-    if (aliases[old] && aliases[old] !== job.id) throw new Error(`Conflicting public job ID alias: ${old}`);
+    if (aliases[old] && aliases[old] !== job.id) throw new Error(`Conflicting public job ID alias: ${old} (points to ${aliases[old]}, also claimed by ${job.id})`);
     aliases[old] = job.id;
   }
   return aliases;
