@@ -51,3 +51,12 @@ Option 1 merged as `cb668f8d` (PR #8). Comparing the refresh before it (`d742e62
 | Workday jobs held only on availability | 271 | 518 |
 
 72 Workday jobs were published for the first time, led by CACI (19), Sierra Nevada Corporation (15), ASML (7) and Johnson & Johnson (5); the rest returned with their earlier first-published dates. About 247 jobs moved from the identity hold to the availability hold: their employer is now confirmed, but no current evidence shows they are still open. Option 2 would address them and remains an owner decision.
+
+## Option 2 chosen (December 1)
+
+The owner approved the conservative form of option 2, and direct Workday collection was retired the same day (roadmap C2, provider-blocked). A Workday job on a site in outage keeps trusted-feed availability evidence while an opted-in, healthy feed lists it:
+
+- Dated listing: until 30 days after the earliest posting date ever seen for it (was the earlier of 7 days from first sighting and 14 days from posting).
+- Undated listing: 3 days from first sighting, or 30 days from first sighting while feeds from at least two different repository owners list it in the same refresh.
+
+Deadlines derive only from the first sighting and the earliest date, so refetches, reposted dates, renamed titles and several lists from one owner never extend them. All other gates (employer identity, role, location, permissions, closures) are unchanged. Expected effect: most of the 518 availability-only holds return; the hosted count is recorded after the first refresh.

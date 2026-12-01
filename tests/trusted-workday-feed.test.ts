@@ -21,7 +21,7 @@ const input = { sources: [source], candidates: [candidate], diagnostics: [{ name
 test("a current opted-in feed grants availability evidence during an exact-site outage, not employer verification", () => {
   const policy = trustedWorkdayFeedPolicy(input);
   assert.deepEqual(policy.evidenceFor(candidate), { kind: "trusted-feed", source: source.name,
-    observedAt: now.toISOString(), expiresAt: "2026-11-25T01:00:00.000Z" });
+    observedAt: now.toISOString(), expiresAt: "2026-12-17T00:00:00.000Z" });
   assert.equal(candidate.lastVerifiedAt, undefined);
   assert.equal("verifiedCompany" in candidate, false);
   assert.equal(trustedWorkdayFeedPolicy({ ...input, sources: [{ ...source, workdayFeedFallback: false }] }).evidenceFor(candidate), undefined);
@@ -46,7 +46,7 @@ test("unchanged fetches, new dates, renamed jobs and different feeds never renew
   const next = { ...candidate, title: "Renamed intern", postedAt: "2026-11-26T00:00:00Z", source: "Other reviewed feed" };
   const later = trustedWorkdayFeedPolicy({ ...input, sources: [{ ...source, name: next.source }],
     diagnostics: [{ ...input.diagnostics[0], name: next.source }], candidates: [next], state: initial.state,
-    now: new Date("2026-11-26T01:00:00Z") });
+    now: new Date("2026-12-18T01:00:00Z") });
   assert.equal(later.evidenceFor(next), undefined);
   assert.deepEqual(later.state, initial.state);
   assert.equal(later.counts.expired, 1);
@@ -63,4 +63,36 @@ test("old, future or invalid source dates are rejected and unknown dates have at
   assert.equal(trustedWorkdayFeedPolicy({ ...input, candidates: [row], state: initial.state,
     now: new Date("2026-11-21T01:00:00Z") }).evidenceFor(row), undefined);
   assert.throws(() => trustedWorkdayFeedPolicy({ ...input, state: { invalid: { firstSeenAt: now.toISOString(), expiresAt: now.toISOString() } } }), /Invalid/);
+});
+
+test("a dated listing stays trusted for 30 days from its earliest posting date while a feed lists it", () => {
+  const day20 = trustedWorkdayFeedPolicy({ ...input, now: new Date("2026-12-07T00:00:00Z") });
+  assert.equal(day20.evidenceFor(candidate)?.expiresAt, "2026-12-17T00:00:00.000Z");
+  assert.equal(day20.state[Object.keys(day20.state)[0]].postedAt, "2026-11-17T00:00:00.000Z");
+  // A later reposted date cannot move the earliest date forward.
+  const reposted = { ...candidate, postedAt: "2026-12-10T00:00:00Z" };
+  const after = trustedWorkdayFeedPolicy({ ...input, candidates: [reposted], state: day20.state, now: new Date("2026-12-17T00:00:00Z") });
+  assert.equal(after.evidenceFor(reposted), undefined);
+});
+
+test("an undated listing from two different repository owners gets 30 days; copies from one owner do not", () => {
+  const undated = { ...candidate, postedAtSource: "first_seen" as const };
+  const sources = [source, { ...source, id: "second", name: "Second feed", repository: "other-owner/list" },
+    { ...source, id: "sibling", name: "Sibling feed", repository: "OWNER/another-list" }];
+  const diagnostics = sources.map(row => ({ ...input.diagnostics[0], name: row.name }));
+  const later = new Date("2026-11-30T01:00:00Z");
+  const sameOwner = [undated, { ...undated, source: "Sibling feed" }];
+  const single = trustedWorkdayFeedPolicy({ ...input, sources, diagnostics, candidates: sameOwner });
+  assert.equal(single.evidenceFor(undated)?.expiresAt, "2026-11-21T01:00:00.000Z");
+  assert.equal(single.counts.corroborated, 0);
+  const pair = [undated, { ...undated, source: "Second feed" }];
+  const two = trustedWorkdayFeedPolicy({ ...input, sources, diagnostics, candidates: pair });
+  assert.equal(two.evidenceFor(undated)?.expiresAt, "2026-12-18T01:00:00.000Z");
+  assert.equal(two.counts.corroborated, 2);
+  assert.ok(trustedWorkdayFeedPolicy({ ...input, sources, diagnostics, candidates: pair, state: two.state, now: later }).evidenceFor(undated));
+  // Once the second owner stops listing it, the three-day limit applies again.
+  assert.equal(trustedWorkdayFeedPolicy({ ...input, sources, diagnostics, candidates: [undated], state: two.state, now: later }).evidenceFor(undated), undefined);
+  // An unhealthy second feed does not corroborate.
+  const unhealthy = diagnostics.map(row => row.name === "Second feed" ? { ...row, status: "failed" as const } : row);
+  assert.equal(trustedWorkdayFeedPolicy({ ...input, sources, diagnostics: unhealthy, candidates: pair }).counts.corroborated, 0);
 });
