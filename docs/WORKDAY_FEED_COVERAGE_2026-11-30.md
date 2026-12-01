@@ -71,3 +71,7 @@ The refresh succeeded with zero Workday requests (58 sources and 58 boards repor
 | Dated within 30 days (blocked by another gate) | 42 |
 
 So the conservative option 2 is in place but is not the main lever. The remaining levers are owner decisions: opt Aprameya and Keryx into the fallback (Aprameya was made strict on purpose), or lengthen the dated window.
+
+## Aprameya and Keryx opted in (December 1)
+
+On job sites the collector can still verify, 98 of 852 checked Aprameya listings (about 11%) and 47 of 659 Keryx listings (about 7%) were already closed. With direct Workday retired, their strict live-listing requirement could never pass for Workday jobs, so the owner approved opting all active Aprameya and Keryx feeds into the Workday feed fallback, under the same 30-day posting limit. Their non-Workday listings still need positive employer checks. Hosted count pending.

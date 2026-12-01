@@ -96,3 +96,10 @@ test("an undated listing from two different repository owners gets 30 days; copi
   const unhealthy = diagnostics.map(row => row.name === "Second feed" ? { ...row, status: "failed" as const } : row);
   assert.equal(trustedWorkdayFeedPolicy({ ...input, sources, diagnostics: unhealthy, candidates: pair }).counts.corroborated, 0);
 });
+
+test("the Workday feed fallback is limited to the reviewed list owners approved on December 1, 2026", async () => {
+  const { sources } = JSON.parse(await import("node:fs/promises").then(fs => fs.readFile(new URL("../data/sources.json", import.meta.url), "utf8"))) as { sources: JobSource[] };
+  const owners = [...new Set(sources.filter(row => row.active && row.workdayFeedFallback).map(row => row.repository.split("/")[0].toLowerCase()))].sort();
+  assert.deepEqual(owners, ["applyguy", "aprameyak", "dreamworkhq", "godlydonuts", "sndsh404", "vanshb03", "zshah101"]);
+  for (const row of sources.filter(row => row.active && /^(Aprameya|Keryx)/.test(row.name))) assert.equal(row.workdayFeedFallback, true, row.name);
+});
