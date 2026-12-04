@@ -1,6 +1,6 @@
 # Role classification recovery, December 4, 2026
 
-Owner-approved in chat on December 4, 2026 (steps 1 and 2 of the category plan). Local work on branch `claude/bold-cerf-fgvq4i`; not merged or hosted yet.
+Owner-approved in chat on December 4, 2026 (steps 1 and 2 of the category plan). Merged in PR #17 (`ca3eda6`) and hosted-verified the same day; see [Hosted result](#hosted-result).
 
 ## Problem
 
@@ -47,7 +47,20 @@ Recovered is not the same as published. Each recovered job still goes through em
 
 Checks: all 308 tests (2 new), typecheck, lint and production build pass.
 
+## Hosted result
+
+First hosted refresh after merge: [run 47406222488](https://github.com/nothenrynguyen/empluzzed/actions/runs/47406222488), completed 19:18 UTC December 4 (11:18 am PST), snapshot `9b0645f`. Compared with the 18:21 UTC refresh before merge (`11ca778`):
+
+| Measure | Before | After | Change |
+|---|---|---|---|
+| Screening exclusions for role | 4,433 | 3,299 | -1,134 |
+| Current jobs | 6,378 | 6,908 | +530 |
+| Pending verification | 6,954 | 7,572 | +618 |
+| Tracked opportunities | 7,029 | 7,559 | +538 added, -8 removed |
+
+The role drop matches the local replay (about 1,100). 545 job IDs are newly published; the most common tags among them are AI/ML (91), Civil (85), Marketing / Sales (67), Data Science (65), IT (48) and Operations / Supply Chain (45). A 25-title sample of the new listings showed no out-of-scope roles. The other recovered roles wait on employer verification, which C4 is draining.
+
 ## Next
 
-1. Merge, then read the first hosted refresh: role rejections in the screening ledger should fall by about 1,100 and current jobs should rise. Record the measured change here.
-2. Then the top-bar change (U1): split Business into Operations / Supply Chain and Marketing / Sales, and remove Graduate Programs (its titles belong in their own categories), using post-recovery counts.
+1. Done: hosted result recorded above.
+2. Done in the same PR: the top-bar change (U1): split Business into Operations / Supply Chain and Marketing / Sales, and remove Graduate Programs (its titles belong in their own categories), using post-recovery counts.
