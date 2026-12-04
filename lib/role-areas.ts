@@ -1,7 +1,7 @@
 import type { PublicJob } from "./jobs";
 import { isProcessManufacturingRole } from "./process-manufacturing";
 
-export type RoleFamily = "all" | "software" | "data" | "engineering" | "product" | "design" | "business" | "finance-quant" | "it-security";
+export type RoleFamily = "all" | "software" | "data" | "engineering" | "product" | "design" | "operations" | "marketing" | "finance-quant" | "it-security";
 
 export type RoleTag =
   | "software-engineering"
@@ -32,8 +32,7 @@ export type RoleTag =
   | "quant"
   | "it-support-network"
   | "cybersecurity"
-  | "general-engineering"
-  | "graduate-programs";
+  | "general-engineering";
 
 export type RoleSelection = { family: RoleFamily; specialty: RoleTag | null };
 
@@ -48,14 +47,14 @@ export const ROLE_FAMILIES: Array<{ value: RoleFamily; label: string }> = [
   { value: "engineering", label: "Engineering" },
   { value: "product", label: "Product / Program" },
   { value: "design", label: "Design" },
-  { value: "business", label: "Business" },
+  { value: "operations", label: "Operations / Supply Chain" },
+  { value: "marketing", label: "Marketing / Sales" },
   { value: "finance-quant", label: "Finance / Quant" },
   { value: "it-security", label: "IT / Security" },
 ];
 
 export const ROLE_TAGS: RoleDefinition[] = [
   { value: "general-engineering", label: "General Engineering", family: "engineering" },
-  { value: "graduate-programs", label: "Graduate / Rotational Programs", family: "business" },
   { value: "software-engineering", label: "Software Engineering", family: "software" },
   { value: "ai-ml-engineering", label: "AI / ML Engineering", family: "software" },
   { value: "cloud-infrastructure", label: "Cloud / Infrastructure", family: "software" },
@@ -72,10 +71,10 @@ export const ROLE_TAGS: RoleDefinition[] = [
   { value: "quality-reliability", label: "Quality / Reliability", family: "engineering" },
   { value: "product", label: "Product Management", family: "product" },
   { value: "technical-program", label: "Technical Program Management", family: "product" },
-  { value: "program-management", label: "Program Management", family: "business" },
-  { value: "business-analyst", label: "Business Analysis", family: "business" },
-  { value: "operations-supply-chain", label: "Operations / Supply Chain", family: "business" },
-  { value: "marketing-sales", label: "Marketing / Sales", family: "business" },
+  { value: "operations-supply-chain", label: "Operations / Supply Chain", family: "operations" },
+  { value: "business-analyst", label: "Business Analysis / Strategy", family: "operations" },
+  { value: "program-management", label: "Program / Project Management", family: "operations" },
+  { value: "marketing-sales", label: "Marketing / Sales", family: "marketing" },
   { value: "design", label: "Product / UX / UI Design", family: "design" },
   { value: "ux-research", label: "UX Research", family: "design" },
   { value: "visual-design", label: "Graphic / Visual Design", family: "design" },
@@ -102,18 +101,30 @@ export function getRoleTagsForFamily(family: RoleFamily): RoleDefinition[] {
   return family === "all" ? [] : ROLE_TAGS.filter((role) => role.family === family);
 }
 
+// A family with a single specialty has nothing to narrow, so its specialty
+// collapses into the family tab.
+function withSpecialty(family: Exclude<RoleFamily, "all">, specialty: RoleTag): RoleSelection {
+  return getRoleTagsForFamily(family).length > 1 ? { family, specialty } : { family, specialty: null };
+}
+
 export function getRoleSelection(roleParam: string | null, specialtyParam: string | null): RoleSelection {
   // Preserve inbound links to the former family and the former Business design filter.
   if (roleParam === "solutions-support") return { family: "engineering", specialty: "solutions-support" };
   if (roleParam === "business" && specialtyParam === "design") return { family: "design", specialty: null };
+  // The former Business family (December 2026) split into Operations and Marketing.
+  if (roleParam === "business") {
+    const specialty = isRoleTag(specialtyParam) ? roleDefinitionByTag.get(specialtyParam)! : null;
+    return specialty && (specialty.family === "operations" || specialty.family === "marketing")
+      ? withSpecialty(specialty.family, specialty.value) : { family: "operations", specialty: null };
+  }
   if (isRoleFamily(roleParam)) {
     if (!isRoleTag(specialtyParam)) return { family: roleParam, specialty: null };
     const specialty = roleDefinitionByTag.get(specialtyParam)!;
-    return specialty.family === roleParam ? { family: roleParam, specialty: specialtyParam } : { family: roleParam, specialty: null };
+    return specialty.family === roleParam ? withSpecialty(roleParam, specialtyParam) : { family: roleParam, specialty: null };
   }
   if (isRoleTag(roleParam)) {
     const role = roleDefinitionByTag.get(roleParam)!;
-    return { family: role.family, specialty: roleParam };
+    return withSpecialty(role.family, roleParam);
   }
   return { family: "all", specialty: null };
 }
@@ -132,7 +143,116 @@ function excludedOperationsDomain(title: string): boolean {
     && !/\bsupply chain\b|\bprocurement\b|\blogistics\b|\binventory\b|\bproduction planning\b|\bvendor management\b/i.test(title);
 }
 
+// Feeds sometimes embed zero-width or soft-hyphen characters inside words
+// ("Cybersecur​ity"), which silently break every word-boundary rule.
+const INVISIBLE_CHARACTERS = /[­​-‏⁠﻿]/g;
+const stripInvisible = (value: string) => value.replace(INVISIBLE_CHARACTERS, "");
+
+// Words that only mark a title as a student or new-grad posting. Removing them
+// shows whether anything besides the AI subject remains in the title.
+const EARLY_CAREER_FILLER = /\b(?:intern(?:ship)?s?|co-?ops?|student|undergraduate|graduate|grad|new|early|career|university|summer|fall|winter|spring|off-cycle|20\d\d|phd|ms|bs|masters?|bachelors?|program|position|opportunit(?:y|ies)|onsite|remote|hybrid)\b/g;
+const AI_SUBJECT = /\b(?:ai|ml|machine learning|artificial intelligence|deep learning|computer vision|nlp|natural language processing|llms?|large language models?|generative ai|genai|agentic ai|agentic|reinforcement learning)\b/;
+// AI titles about adopting, teaching, selling or governing AI are not technical roles.
+const AI_NON_TECHNICAL = /\b(?:transformation|adoption|enablement|education|educator|training|trainer|tutor|annotat\w*|label(?:l)?ing|evaluat\w*|rater|policy|ethics|governance|legal|content|writ\w*|communications?|social media|marketing|sales|revenue|recruit\w*|talent|people|human resources|strategy|change management|literacy|operations|ops|automation|consult\w*)\b/;
+const AI_TECHNICAL_FUNCTION = /\b(?:research(?:er)?|r&d|scientist|science|engineer(?:ing)?|developer|development|models?|modeling|algorithms?|perception|robotics?|autonomy|autonomous|systems?|infrastructure|platform|applied|labs?|inference|numerics|efficiency|benchmarks?)\b/;
+
+type RecoveryContext = { title: string; text: string; rawText: string; explicitEarlyCareerTitle: boolean; unrelatedTechnicalTitle: boolean; softwareContext: boolean };
+
+// Recovers supported roles that the core patterns miss because of word order
+// ("Intern, IT"), a missing "engineer" ("ML Research Intern") or an
+// unlisted function noun ("Sourcing Specialist"). Broad subject words only
+// count in explicit intern, co-op or new-grad titles; everything else needs a
+// specific function phrase. Store, HR, legal and senior roles are rejected
+// before this runs. See docs/ROLE_CLASSIFICATION_RECOVERY_2026-12-04.md.
+function addRecoveredFunctionTags(tags: Set<RoleTag>, job: RoleClassificationCandidate, context: RecoveryContext) {
+  const { title, text, rawText, explicitEarlyCareerTitle: early, unrelatedTechnicalTitle, softwareContext } = context;
+  // Hands-on trade, supervisory and recruiting titles stay outside recovery,
+  // even when they name a technical subject ("Propulsion Technician").
+  if (/\b(?:technicians?|operators?|assemblers?|machinists?|supervisors?|welders?|recruit\w*|talent (?:acquisition|partners?|pool|operations?|sourcer)|human resources|legal|paralegal)\b/.test(title)) return;
+  const studentTechnicalTitle = early && !unrelatedTechnicalTitle;
+
+  // Cybersecurity: qualified security phrases anywhere; a bare "Security
+  // Intern" also needs description evidence, because it can mean physical security.
+  const nonCyberSecurity = /\b(?:physical|personnel|loss prevention|guard|officer|social security|homeland)\b/.test(title);
+  if (!nonCyberSecurity) {
+    if (/\bcyber\w*\b|\binfosec\b|\bdevsecops\b|\b(?:it|cloud|network|enterprise|information|product|data|offensive|infrastructure|identity|endpoint|platform|ot) security\b|\bsecurity (?:research(?:er)?|engineering|analysis|architecture|compliance|automation|operations)\b|\bthreat (?:intelligence|detection|hunting|research)\b|\bdetection (?:and|&) response\b|\bincident response\b|\bvulnerabilit(?:y|ies)\b|\bgrc\b/.test(title)) tags.add("cybersecurity");
+    else if (early && /\bsecurity\b/.test(title) && /\b(?:cyber|information security|network security|application security|vulnerabilit|threat|siem|incident response|penetration)/.test(rawText)) tags.add("cybersecurity");
+  }
+
+  // AI / ML titles without "engineer": the AI subject must stand alone or sit
+  // beside a technical function, and never describe adopting or teaching AI.
+  if (studentTechnicalTitle && AI_SUBJECT.test(title) && !AI_NON_TECHNICAL.test(title)) {
+    const remainder = title.replace(EARLY_CAREER_FILLER, " ").replace(new RegExp(AI_SUBJECT.source, "g"), " ").replace(/\b(?:cs|computer science)\b/g, " ").replace(/[^a-z]+/g, "");
+    // A bare "AI Intern" stays out: it is as often AI adoption work as model work.
+    const specificMlSubject = /\b(?:ml|machine learning|deep learning|computer vision|nlp|natural language processing|llms?|large language models?|reinforcement learning)\b/.test(title);
+    if ((remainder === "" && specificMlSubject) || AI_TECHNICAL_FUNCTION.test(title)) {
+      tags.add("ai-ml-engineering");
+      if (/\b(?:research(?:er)?|scientist|science)\b/.test(title)) tags.add("data-science");
+    }
+  }
+
+  // Robotics and autonomy internships.
+  if (studentTechnicalTitle && /\brobotics? process automation\b|\brpa\b/.test(title)) tags.add("software-engineering");
+  else if (studentTechnicalTitle && /\b(?:autonomy|autonomous|self[- ]driving|automated driving|embodied)\b/.test(title)) tags.add("ai-ml-engineering");
+  else if (studentTechnicalTitle && /\brobot(?:s|ic|ics)?\b/.test(title)) {
+    tags.add(/\b(?:learning|ai|ml|perception|vision|manipulation|autonomy)\b/.test(title) ? "ai-ml-engineering" : "general-engineering");
+  }
+
+  // Student research roles with a named computing or ML subject. Plain
+  // "Research Intern" still needs ML evidence from the description below.
+  if (studentTechnicalTitle && /\bresearch\b/.test(title)) {
+    if (/\b(?:vision|3d|multimodal|speech|language models?|foundation models?|frontier|benchmarks?|generative|perception|self[- ]driving|autonomous)\b/.test(title)) { tags.add("ai-ml-engineering"); tags.add("data-science"); }
+    else if (/\b(?:computer science|computing|computational systems|systems|compilers?|graphics|hpc|high[- ]performance computing|algorithms?|quantum computing|networking|distributed)\b/.test(title)) tags.add("software-engineering");
+  }
+  if (early && /\bresearch (?:intern(?:ship)?|scientist intern|engineer intern)\b|\b(?:intern(?:ship)?|co-?op)\b.*\bresearch scientist\b/.test(title)
+    && !/\b(?:clinical|laboratory|biolog|chemistry|education|recruiting|marketing|sales|policy|legal)\b/.test(title)
+    && /\b(?:machine learning|deep learning|neural networks?|large language models?)\b/.test(rawText)) tags.add("data-science");
+
+  // Technology, IT and computing internships, including inverted titles ("Intern, IT").
+  if (studentTechnicalTitle && !/\b(?:transfer|policy|legal|law|education|medical|clinical)\b/.test(title)) {
+    if (/\bIT\b/.test(job.title) || /\bIS (?:intern(?:ship)?|co-?op)\b/.test(job.title) || /\binformation (?:technology|systems)\b/.test(title)
+      || (!/\bengineer(?:ing)?\b/.test(title) && /\b(?:technology|technologies|tech) (?:intern(?:ship)?|co-?op|program|analyst|summer|rotation)\b|\b(?:intern(?:ship)?|co-?op)\s*[,:\-–]\s*(?:emerging |enterprise |information |business )?technolog(?:y|ies)\b|\b(?:enterprise|emerging|business|information|global) technolog(?:y|ies)\b/.test(title))) tags.add("it-support-network");
+    if (/\b(?:computer science|computing)\b|\bcs (?:intern(?:ship)?|co-?op)\b|\/cs\b/.test(title)) tags.add("software-engineering");
+    if (/\bdata\b/.test(title) && !/\bengineer(?:ing)?\b/.test(title) && !/\bdata (?:entry|centers?|centres?|annotat\w*|label\w*|collect\w*|technician)\b|\bdatacenters?\b|\b(?:privacy|laborator(?:y|ies)|lab|clinical)\b/.test(title)) {
+      tags.add(/\b(?:warehous\w*|pipelines?|engineer(?:ing)?|infra(?:structure)?|platform|architecture|integration|application development)\b/.test(title) ? "data-engineering" : "analytics");
+    }
+  }
+  if (/\bmiddleware\b|\bweb applications?\b|\bapplication development\b/.test(title) && !tags.has("data-engineering")) tags.add("software-engineering");
+  if (/\bdevsecops\b/.test(title)) tags.add("cloud-infrastructure");
+
+  // Analytics and insights titles.
+  if (/\bdata analysis\b|\bdata (?:and|&) insights?\b|\b(?:consumer|customer|market(?:ing)?|business) insights?\b|\bdata visuali[sz]ation\b|\breporting analyst\b|\bgis\b|\bgeographic information systems?\b|\bbi\/data\b/.test(text)) tags.add("analytics");
+
+  // Business: consulting, strategy, project management, business development.
+  if (/\b(?:technical|technology|it|business|strategy|management|associate|configuration|implementation|digital|solutions?|erp|sap|data|analytics|cloud) consult(?:ant|ing)\b|\bconsulting (?:intern(?:ship)?|associate|analyst|co-?op|program)\b/.test(title)) tags.add("business-analyst");
+  if (/\b(?:business|commercial|growth|product|technology) strategy\b|\bstrategy (?:intern(?:ship)?|co-?op|associate|intelligence)\b/.test(title)) tags.add("business-analyst");
+  if (early && !excludedOperationsDomain(title) && /\bproject (?:management|coordinator|coordination)\b|\bpmo\b/.test(title)) tags.add("program-management");
+  if (/\bproduct internship\b/.test(title)) tags.add("product");
+  if (!/\bengineer(?:ing)?\b/.test(title) && /\bbusiness development (?:intern(?:ship)?|representative|rep|associate|co-?op|coordinator|specialist)\b|\b(?:account|sales) development (?:representative|rep|intern(?:ship)?|specialist|associate)\b|\b(?:bdr|sdr)\b|\bgo[- ]to[- ]market\b|\bgtm\b|\b(?:intern(?:ship)?|co-?op)\s*[,:\-–]\s*(?:sales|marketing)\b|\bmedia buyer\b/.test(title)) tags.add("marketing-sales");
+
+  // Operations and supply chain function nouns.
+  if (!excludedOperationsDomain(title) && !/\bmedia buyer\b/.test(title)
+    && /\bsourcing (?:specialist|analyst|intern(?:ship)?|associate|coordinator|co-?op)\b|\bstrategic sourcing\b|\bbuyer\b|\bpurchasing (?:specialist|agent|analyst|intern(?:ship)?|coordinator|co-?op)\b|\b(?:production|material|materials|demand|supply|capacity|inventory) plann(?:er|ing)\b/.test(title)) tags.add("operations-supply-chain");
+
+  // Finance function nouns.
+  if (/\binvestor relations\b|\binvestments\b|\baccounts? (?:payable|receivable) intern(?:ship)?\b|\brisk (?:and|&) compliance\b|\b(?:technology|operational|enterprise) risk\b|\bfinancial planning\b/.test(title)) tags.add("finance");
+
+  // Civil and construction.
+  if (/\bconstruction management\b|\bconstruction (?:project )?(?:intern(?:ship)?|co-?op|engineer(?:ing)?|estimat(?:ing|or))\b|\bsurvey(?:ing|ors?)\b|\b(?:land|site)(?:\s*\/\s*(?:land|site))? development\b|\btransportation (?:engineering|planning|design)\b|\bcivil (?:cad |design )?(?:designer|design|drafter|intern(?:ship)?|co-?op)\b|\bstormwater\b|\bwastewater\b|\bhighway\b|\broadway\b/.test(title)) tags.add("civil-infrastructure");
+  else if (early && /\btransportation\b/.test(title) && /\b(?:civil|roadway|traffic|highway|transportation engineering)\b/.test(rawText)) tags.add("civil-infrastructure");
+
+  // Hardware, mechanical and test titles that omit "engineer".
+  if (/\bavionics\b|\bvlsi\b|\b(?:logic|circuit|analog|digital|asic|rtl|pcb|board|chip) design (?:intern(?:ship)?|co-?op)\b|\b(?:ams|analog mixed[- ]signal) (?:validation|verification|design)\b/.test(title)) tags.add("hardware-electrical");
+  if (/\bpropulsion\b|\bturbomachinery\b/.test(title)) tags.add("mechanical");
+  if (/\bstructural (?:analyst|analysis)\b/.test(title)) tags.add(/\b(?:bridge|building|facilities|rail|construction|infrastructure|civil)\b/.test(title) ? "civil-infrastructure" : "mechanical");
+  if (!softwareContext && /\b(?:functional|silicon|post[- ]silicon|pre[- ]silicon|hardware|system|systems|product|propulsion|structures?|thermal|avionics|electrical|mechanical|flight|engine|vehicle) (?:validation|verification|test) (?:intern(?:ship)?|co-?op)\b/.test(title)) tags.add("systems-test");
+
+  // UX design titles named for interaction or experience design.
+  if (/\binteraction design(?:er)?\b|\b(?:user )?experience design(?:er)?\b/.test(title)) tags.add("design");
+}
+
 export function classifyRoleTags(job: RoleClassificationCandidate): RoleTag[] {
+  job = { ...job, title: stripInvisible(job.title), category: stripInvisible(job.category ?? ""), rawText: job.rawText === undefined ? undefined : stripInvisible(job.rawText) };
   if (isStoreRetailRole(job.title, job.rawText)) return [];
   const title = job.title.toLowerCase();
   const text = `${job.title} ${job.category}`.toLowerCase();
@@ -228,7 +348,9 @@ export function classifyRoleTags(job: RoleClassificationCandidate): RoleTag[] {
   add("cloud-infrastructure", /\bdevops\b|\bsite reliability\b|\bsre\b|\bcloud engineer\b|\bcloud validation engineer\b|\binfrastructure engineer\b|\bplatform engineer\b/);
   add("software-engineering", /\bsoftware\b|\bdeveloper\b|\bdevelopment engineer\b|\bfront[ -]?end\b|\bback[ -]?end\b|\bfull[ -]?stack\b|\bweb engineer\b|\bmobile engineer\b|\bios engineer\b|\bandroid engineer\b|\bfirmware\b|\bembedded software\b|\bmachine learning engineer\b|\bml engineer\b|\bai(?:\/ml)?\b.*\bengineer(?:ing)?\b|\bllm\b.*\bengineer\b|\bcomputer vision engineer\b|\bqa engineer\b|\bquality assurance\b|\btest automation\b|\btester\b|\bprogrammer\b|\bforward deployed (?:ai |infrastructure )?engineer\b/);
 
-  if (/\b(?:graduate|new grad|early career)\b/.test(title) && /\b(?:rotational|rotation|general program|multiple teams|leadership development|engineering talent)\b/.test(title)) tags.add("graduate-programs");
+  // Recovery only fills gaps: titles the core patterns already tag keep their tags.
+  if (tags.size === 0) addRecoveredFunctionTags(tags, job, { title, text, rawText, explicitEarlyCareerTitle, unrelatedTechnicalTitle, softwareContext });
+
   // A clear engineering title can remain useful without inventing a specialty.
   if (tags.size === 0 && /\bengineer(?:ing)?\b/.test(title)) tags.add("general-engineering");
   return ROLE_TAGS.map((role) => role.value).filter((tag) => tags.has(tag));
