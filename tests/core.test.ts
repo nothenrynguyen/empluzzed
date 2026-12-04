@@ -1399,6 +1399,17 @@ test("product/program, design and support categories preserve intent and legacy 
   assert.deepEqual(classifyRoleTags({ title: "2027 Intern Product Support - Data Scientist", category: "Internship" }), ["data-science"]);
   assert.deepEqual(classifyRoleTags({ title: "2027 Global Product Support (GPS) Engineer I", category: "New grad" }), ["solutions-support"]);
   assert.deepEqual(getRoleSelection("business", "design"), { family: "design", specialty: null });
+  // The former Business family split into Operations and Marketing; old links and saved filters still resolve.
+  assert.deepEqual(getRoleSelection("business", null), { family: "operations", specialty: null });
+  assert.deepEqual(getRoleSelection("business", "business-analyst"), { family: "operations", specialty: "business-analyst" });
+  assert.deepEqual(getRoleSelection("business", "marketing-sales"), { family: "marketing", specialty: null });
+  assert.deepEqual(getRoleSelection("business", "graduate-programs"), { family: "operations", specialty: null });
+  assert.deepEqual(getRoleSelection("marketing-sales", null), { family: "marketing", specialty: null });
+  assert.deepEqual(getRoleSelection("operations", "operations-supply-chain"), { family: "operations", specialty: "operations-supply-chain" });
+  assert.deepEqual(getRoleSelection("graduate-programs", null), { family: "all", specialty: null });
+  assert.equal(matchesRoleSelection({ title: "Marketing Intern", category: "Internship" }, { family: "marketing", specialty: null }), true);
+  assert.equal(matchesRoleSelection({ title: "Supply Chain Analyst", category: "New grad" }, { family: "operations", specialty: null }), true);
+  assert.equal(matchesRoleSelection({ title: "Old rotational row", category: "New grad", roleTags: ["graduate-programs"] }, { family: "all", specialty: null }), false);
   assert.equal(matchesRoleSelection({ title: "Technical Program Manager Intern", category: "Internship" }, { family: "product", specialty: "technical-program" }), true);
   assert.equal(matchesRoleSelection({ title: "UX Research Intern", category: "Internship" }, { family: "design", specialty: null }), true);
   assert.equal(matchesRoleSelection({ title: "Business Program Management Intern", category: "Internship" }, { family: "product", specialty: null }), false);

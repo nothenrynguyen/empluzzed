@@ -89,7 +89,7 @@ export function JobFilters({
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const hasSpecialtyFilter = ["engineering", "product", "design", "business"].includes(roleSelection.family);
+  const hasSpecialtyFilter = ["engineering", "product", "design", "operations"].includes(roleSelection.family);
   const regionIsDefault = regions.length === 1 && regions[0] === "us";
   const activeFilterCount = Number(!regionIsDefault)
     + Number(metros.length > 0)

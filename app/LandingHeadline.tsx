@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const categories = ["software", "data", "engineering", "product", "solutions & support", "business", "finance & quant", "IT & security"];
+const categories = ["software", "data", "engineering", "product", "solutions & support", "operations", "marketing & sales", "finance & quant", "IT & security"];
 
 export function LandingHeadline() {
   const [text, setText] = useState(categories[0]);

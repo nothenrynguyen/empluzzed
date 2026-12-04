@@ -55,7 +55,7 @@ for (const { repo, path } of candidates) {
     const matches = unique.filter(row => {
       const families = classifyRoleTags(row).map(tag => ROLE_TAGS.find(role => role.value === tag)?.family);
       return getJobLocationMetadata(row).eligible && !getFreshnessRejection(row) && isEarlyCareerTitle(row.title, row.rawText)
-        && !families.includes("software") && families.some(family => ["engineering", "business", "finance-quant", "it-security"].includes(family ?? ""));
+        && !families.includes("software") && families.some(family => ["engineering", "operations", "marketing", "finance-quant", "it-security"].includes(family ?? ""));
     });
     const exact = matches.filter(row => ids.has(jobIdentity(row.applyUrl)));
     const semantic = matches.filter(row => !ids.has(jobIdentity(row.applyUrl)) && semanticIds.has(semanticJobIdentity(row)));

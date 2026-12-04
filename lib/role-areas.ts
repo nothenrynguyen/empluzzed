@@ -1,7 +1,7 @@
 import type { PublicJob } from "./jobs";
 import { isProcessManufacturingRole } from "./process-manufacturing";
 
-export type RoleFamily = "all" | "software" | "data" | "engineering" | "product" | "design" | "business" | "finance-quant" | "it-security";
+export type RoleFamily = "all" | "software" | "data" | "engineering" | "product" | "design" | "operations" | "marketing" | "finance-quant" | "it-security";
 
 export type RoleTag =
   | "software-engineering"
@@ -32,8 +32,7 @@ export type RoleTag =
   | "quant"
   | "it-support-network"
   | "cybersecurity"
-  | "general-engineering"
-  | "graduate-programs";
+  | "general-engineering";
 
 export type RoleSelection = { family: RoleFamily; specialty: RoleTag | null };
 
@@ -48,14 +47,14 @@ export const ROLE_FAMILIES: Array<{ value: RoleFamily; label: string }> = [
   { value: "engineering", label: "Engineering" },
   { value: "product", label: "Product / Program" },
   { value: "design", label: "Design" },
-  { value: "business", label: "Business" },
+  { value: "operations", label: "Operations / Supply Chain" },
+  { value: "marketing", label: "Marketing / Sales" },
   { value: "finance-quant", label: "Finance / Quant" },
   { value: "it-security", label: "IT / Security" },
 ];
 
 export const ROLE_TAGS: RoleDefinition[] = [
   { value: "general-engineering", label: "General Engineering", family: "engineering" },
-  { value: "graduate-programs", label: "Graduate / Rotational Programs", family: "business" },
   { value: "software-engineering", label: "Software Engineering", family: "software" },
   { value: "ai-ml-engineering", label: "AI / ML Engineering", family: "software" },
   { value: "cloud-infrastructure", label: "Cloud / Infrastructure", family: "software" },
@@ -72,10 +71,10 @@ export const ROLE_TAGS: RoleDefinition[] = [
   { value: "quality-reliability", label: "Quality / Reliability", family: "engineering" },
   { value: "product", label: "Product Management", family: "product" },
   { value: "technical-program", label: "Technical Program Management", family: "product" },
-  { value: "program-management", label: "Program Management", family: "business" },
-  { value: "business-analyst", label: "Business Analysis", family: "business" },
-  { value: "operations-supply-chain", label: "Operations / Supply Chain", family: "business" },
-  { value: "marketing-sales", label: "Marketing / Sales", family: "business" },
+  { value: "operations-supply-chain", label: "Operations / Supply Chain", family: "operations" },
+  { value: "business-analyst", label: "Business Analysis / Strategy", family: "operations" },
+  { value: "program-management", label: "Program / Project Management", family: "operations" },
+  { value: "marketing-sales", label: "Marketing / Sales", family: "marketing" },
   { value: "design", label: "Product / UX / UI Design", family: "design" },
   { value: "ux-research", label: "UX Research", family: "design" },
   { value: "visual-design", label: "Graphic / Visual Design", family: "design" },
@@ -102,18 +101,30 @@ export function getRoleTagsForFamily(family: RoleFamily): RoleDefinition[] {
   return family === "all" ? [] : ROLE_TAGS.filter((role) => role.family === family);
 }
 
+// A family with a single specialty has nothing to narrow, so its specialty
+// collapses into the family tab.
+function withSpecialty(family: Exclude<RoleFamily, "all">, specialty: RoleTag): RoleSelection {
+  return getRoleTagsForFamily(family).length > 1 ? { family, specialty } : { family, specialty: null };
+}
+
 export function getRoleSelection(roleParam: string | null, specialtyParam: string | null): RoleSelection {
   // Preserve inbound links to the former family and the former Business design filter.
   if (roleParam === "solutions-support") return { family: "engineering", specialty: "solutions-support" };
   if (roleParam === "business" && specialtyParam === "design") return { family: "design", specialty: null };
+  // The former Business family (December 2026) split into Operations and Marketing.
+  if (roleParam === "business") {
+    const specialty = isRoleTag(specialtyParam) ? roleDefinitionByTag.get(specialtyParam)! : null;
+    return specialty && (specialty.family === "operations" || specialty.family === "marketing")
+      ? withSpecialty(specialty.family, specialty.value) : { family: "operations", specialty: null };
+  }
   if (isRoleFamily(roleParam)) {
     if (!isRoleTag(specialtyParam)) return { family: roleParam, specialty: null };
     const specialty = roleDefinitionByTag.get(specialtyParam)!;
-    return specialty.family === roleParam ? { family: roleParam, specialty: specialtyParam } : { family: roleParam, specialty: null };
+    return specialty.family === roleParam ? withSpecialty(roleParam, specialtyParam) : { family: roleParam, specialty: null };
   }
   if (isRoleTag(roleParam)) {
     const role = roleDefinitionByTag.get(roleParam)!;
-    return { family: role.family, specialty: roleParam };
+    return withSpecialty(role.family, roleParam);
   }
   return { family: "all", specialty: null };
 }
@@ -340,7 +351,6 @@ export function classifyRoleTags(job: RoleClassificationCandidate): RoleTag[] {
   // Recovery only fills gaps: titles the core patterns already tag keep their tags.
   if (tags.size === 0) addRecoveredFunctionTags(tags, job, { title, text, rawText, explicitEarlyCareerTitle, unrelatedTechnicalTitle, softwareContext });
 
-  if (/\b(?:graduate|new grad|early career)\b/.test(title) && /\b(?:rotational|rotation|general program|multiple teams|leadership development|engineering talent)\b/.test(title)) tags.add("graduate-programs");
   // A clear engineering title can remain useful without inventing a specialty.
   if (tags.size === 0 && /\bengineer(?:ing)?\b/.test(title)) tags.add("general-engineering");
   return ROLE_TAGS.map((role) => role.value).filter((tag) => tags.has(tag));
