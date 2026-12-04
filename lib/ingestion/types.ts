@@ -40,6 +40,8 @@ export type VerificationDiagnostic = {
   provider: "smartrecruiters" | "microsoft" | "scoped_employer" | "source_listing" | "reviewed_career_pages" | "employer_mirrors" | "public_career_index" | "source_redirects";
   requests?: number;
   reused?: number;
+  /** source_redirects only: per-run budget and yield for the employer-identity backlog (ROADMAP C4). */
+  redirects?: { budget: number; resolved: number; prioritized: number; throttled: boolean };
   attempted: number;
   verified: number;
 };

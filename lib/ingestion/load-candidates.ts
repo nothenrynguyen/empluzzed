@@ -6,7 +6,7 @@ import { readFile, writeFile, rename } from "node:fs/promises";
 import { enrichReviewedCareerPages, type CareerPageState } from "./reviewed-career-pages";
 import { enrichEmployerMirrors, type MirrorState } from "./employer-mirrors";
 import { enrichPublicCareerIndex, publicIndexEvidenceAt, publicIndexRecoveryRows, type PublicIndexState } from "./public-career-index";
-import { resolveSourceRedirects, applyVerifiedRedirects, type RedirectState } from "./source-redirects";
+import { resolveSourceRedirects, applyVerifiedRedirects, reviewedBoardCompanies, sourceRedirectBudget, type RedirectState } from "./source-redirects";
 import path from "node:path";
 import { createAtsBoard, discoverAtsBoard, fetchAtsBoard, isEarlyCareerTitle, type AtsBoardSeed } from "../ats-boards";
 import { applyMicrosoftCareersPosting, fetchMicrosoftCareersPosting, parseMicrosoftCareersJobUrl } from "../microsoft-careers";
@@ -192,8 +192,15 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
   const allowedRedirectSources=new Set(sources.filter(source=>source.repository.startsWith("vanshb03/")
     &&sourceAllowsAtsExpansion(source.name,sources)).map(source=>source.name));
   const dreamworkRedirectSources=new Set(sources.filter(source=>source.repository.startsWith("dreamworkhq/")).map(source=>source.name));
+  const reviewedBoardHistory=await readFile(path.join(root,"data/board-history.json"),"utf8")
+    .then(value=>(JSON.parse(value) as BoardHistory).boards.map(board=>({company:board.company,lastHealthyAt:board.lastHealthyAt??null})))
+    .catch((error:NodeJS.ErrnoException)=>{if(error.code==="ENOENT")return [];throw error;});
+  const reviewedPinned=await readFile(path.join(root,"data/pinned-boards.json"),"utf8")
+    .then(value=>JSON.parse(value) as AtsBoardSeed[]).catch(()=>[] as AtsBoardSeed[]);
   const redirects=await resolveSourceRedirects(candidates,redirectState,allowedRedirectSources,new Date(),fetch,careerHolds,
-    new Set(previousJobs.map(job=>jobIdentity(job.applyUrl)).filter((id):id is string=>!!id)),100,dreamworkRedirectSources);
+    new Set(previousJobs.map(job=>jobIdentity(job.applyUrl)).filter((id):id is string=>!!id)),sourceRedirectBudget(),dreamworkRedirectSources,
+    reviewedBoardCompanies([...reviewedBoardHistory,...reviewedPinned]));
+  console.log("Source redirects:",JSON.stringify({budget:redirects.budget,requests:redirects.requests,resolved:redirects.resolved,prioritized:redirects.prioritized,throttled:redirects.throttled}));
   await writeFile(`${redirectsPath}.tmp`,`${JSON.stringify(redirects.state,null,2)}\n`);
   await rename(`${redirectsPath}.tmp`,redirectsPath);
   for (const candidate of [...candidates,...redirects.discovered]) {
@@ -408,7 +415,8 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
     boardResults,
     boardRegistry,
     verificationDiagnostics: [
-      {provider:"source_redirects",attempted:redirects.requests,verified:verifiedRedirects.enriched,requests:redirects.requests,reused:redirects.reused},
+      {provider:"source_redirects",attempted:redirects.requests,verified:verifiedRedirects.enriched,requests:redirects.requests,reused:redirects.reused,
+        redirects:{budget:redirects.budget,resolved:redirects.resolved,prioritized:redirects.prioritized,throttled:redirects.throttled}},
       {provider:"public_career_index",attempted:publicIndex.attempted,verified:publicIndex.verified,requests:publicIndex.requests,reused:publicIndex.reused,
         indexStatus:publicIndex.state.index?.status??"unused",indexed:publicIndex.state.index?.positions.length??0},
       {provider:"reviewed_career_pages",attempted:reviewedCareers.attempted,verified:reviewedCareers.verified,requests:reviewedCareers.requests,reused:reviewedCareers.reused,queue:reviewedCareers.queue},

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveSourceRedirects,applyVerifiedRedirects,originalPostingLink} from '../lib/ingestion/source-redirects';
+import {resolveSourceRedirects,applyVerifiedRedirects,originalPostingLink,sourceRedirectBudget,reviewedBoardCompanies,DEFAULT_SOURCE_REDIRECT_BUDGET,MAX_SOURCE_REDIRECT_BUDGET} from '../lib/ingestion/source-redirects';
 import {discoverAtsBoard,type AtsBoardResult} from '../lib/ats-boards';
 import {jobIdentity,type CandidateJob} from '../lib/source-normalization';
 import {sourceReviewHoldIdentity} from '../lib/ingestion/source-review-holds';
@@ -75,4 +75,41 @@ test('the shared discovery budget balances source types without fetching destina
   const result=await resolveSourceRedirects([row,{...row,applyUrl:'https://go.vansh.nyc/DEF'},dream],{},allowed,now,f,new Set(),new Set(),2,new Set([dream.source]));
   assert.equal(result.requests,2);assert.ok(calls.some(url=>url.includes('dreamworkhq.com')));
   assert.ok(calls.every(url=>!url.includes('greenhouse.io')));
+});
+
+test('the redirect budget defaults to 150, honors overrides and never exceeds the reviewed ceiling',()=>{
+  assert.equal(DEFAULT_SOURCE_REDIRECT_BUDGET,150);
+  assert.equal(sourceRedirectBudget({}),150);
+  assert.equal(sourceRedirectBudget({SOURCE_REDIRECT_BUDGET:'120'}),120);
+  assert.equal(sourceRedirectBudget({SOURCE_REDIRECT_BUDGET:'500'}),MAX_SOURCE_REDIRECT_BUDGET);
+  assert.equal(sourceRedirectBudget({SOURCE_REDIRECT_BUDGET:'0'}),1);
+  for(const bad of ['','-5','1e3','abc','150.5'])assert.equal(sourceRedirectBudget({SOURCE_REDIRECT_BUDGET:bad}),150);
+});
+
+test('reviewed board companies include pinned seeds and recently healthy history only',()=>{
+  const companies=reviewedBoardCompanies([
+    {company:'Acme, Inc.'},
+    {company:'Fresh Co',lastHealthyAt:'2026-11-18T00:00:00Z'},
+    {company:'Stale Corp',lastHealthyAt:'2026-09-01T00:00:00Z'},
+    {company:'Never Healthy',lastHealthyAt:null},
+  ],now);
+  assert.deepEqual([...companies].sort(),['acme','fresh']);
+});
+
+test('employers with reviewed boards are checked first, oldest first within each group',async()=>{
+  const rows=['Zeta','Acme','Beta','Acme'].map((company,i)=>({...row,company,applyUrl:`https://go.vansh.nyc/P${i}`}));
+  const saved={'https://go.vansh.nyc/P0':{checkedAt:'2026-11-10T00:00:00Z',target:null}};
+  const calls:string[]=[];
+  const f=(async(value:unknown)=>{calls.push(String(value));return new Response(null,{status:302,headers:{location:target}});}) as typeof fetch;
+  const result=await resolveSourceRedirects(rows,saved,allowed,now,f,new Set(),new Set(),2,new Set(),new Set(['acme']));
+  assert.deepEqual(calls.sort(),['https://go.vansh.nyc/P1','https://go.vansh.nyc/P3']);
+  assert.equal(result.prioritized,2);assert.equal(result.resolved,2);assert.equal(result.budget,2);assert.equal(result.throttled,false);
+  const plain=await resolveSourceRedirects(rows,saved,allowed,now,f,new Set(),new Set(),1);
+  assert.equal(plain.prioritized,0);
+});
+
+test('rate limits are reported as throttled with no resolved targets',async()=>{
+  const rows=Array.from({length:4},(_,i)=>({...row,applyUrl:'https://go.vansh.nyc/T'+i}));
+  const limited=await resolveSourceRedirects(rows,{},allowed,now,redirect(target,429),new Set(),new Set(),4);
+  assert.equal(limited.throttled,true);assert.equal(limited.resolved,0);
 });
