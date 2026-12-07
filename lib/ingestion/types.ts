@@ -41,7 +41,9 @@ export type VerificationDiagnostic = {
   requests?: number;
   reused?: number;
   /** source_redirects only: per-run budget and yield for the employer-identity backlog (ROADMAP C4). */
-  redirects?: { budget: number; resolved: number; prioritized: number; throttled: boolean };
+  redirects?: { budget: number; resolved: number; prioritized: number; throttled: boolean;
+    /** Current feed rows whose link leads to a hiring system we cannot use yet, and the top systems. */
+    unsupportedRows?: number; unsupported?: { host: string; rows: number }[] };
   attempted: number;
   verified: number;
 };

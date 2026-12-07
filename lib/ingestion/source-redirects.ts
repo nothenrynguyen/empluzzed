@@ -7,8 +7,19 @@ import {load} from "../html";
 import {classifyListingResponse} from "../listing-health";
 import {normalizeCompanyName} from "../company-quality";
 
-export type RedirectState=Record<string,{checkedAt:string;target:string|null}>;
+/** `unsupported` keeps only the hostname of a destination we found but cannot use (not Greenhouse, Lever or Ashby). */
+export type RedirectState=Record<string,{checkedAt:string;target:string|null;unsupported?:string}>;
 const DAY=86400_000;
+/** A link that leads to an unsupported hiring system rarely changes; recheck it every two weeks, not daily (ROADMAP C4). */
+export const UNSUPPORTED_RECHECK_DAYS=14;
+/** Groups hostnames so reports read as hiring systems: every Workday tenant counts as myworkdayjobs.com. */
+export function destinationFamily(value:string):string|null {
+  try {const u=new URL(value);if(u.protocol!=='https:'&&u.protocol!=='http:')return null;
+    const host=u.hostname.toLowerCase();
+    for(const family of ['myworkdayjobs.com','icims.com','smartrecruiters.com','taleo.net','successfactors.com','oraclecloud.com','jobvite.com','workable.com','eightfold.ai','avature.net','phenompeople.com'])
+      if(host===family||host.endsWith(`.${family}`))return family;
+    return host;}catch{return null;}
+}
 
 /** Default per-run discovery budget (ROADMAP C4: stepped from 100 to 150). */
 export const DEFAULT_SOURCE_REDIRECT_BUDGET=150;
@@ -62,7 +73,7 @@ export async function resolveSourceRedirects(rows:CandidateJob[],saved:RedirectS
   // Rows for employers with a reviewed direct board go first: a resolved target there can be
   // verified against that board in the same run. Oldest-first order is kept within each group.
   const preferred=(row:CandidateJob)=>reviewed.has(normalizeCompanyName(row.company??''))?0:1;
-  const waiting=[...unique].filter(([k])=>age(k)>=(state[k]?.target?7*DAY:DAY))
+  const waiting=[...unique].filter(([k])=>age(k)>=(state[k]?.target?7*DAY:state[k]?.unsupported?UNSUPPORTED_RECHECK_DAYS*DAY:DAY))
     .sort(([a,ra],[b,rb])=>preferred(ra)-preferred(rb)||age(b)-age(a)||a.localeCompare(b));
   const short=waiting.filter(([k])=>new URL(k).hostname==='go.vansh.nyc');
   const pages=waiting.filter(([k])=>new URL(k).hostname==='www.dreamworkhq.com');
@@ -79,6 +90,7 @@ export async function resolveSourceRedirects(rows:CandidateJob[],saved:RedirectS
       if(!location)return;
       const target=direct(location,row.company,row.source);
       if(target&&!holds.has(sourceReviewHoldIdentity(target)??'')){state[k].target=target;resolved++;}
+      else if(!target){const family=destinationFamily(location);if(family)state[k].unsupported=family;}
     }catch{/* Failed resolution is not closure and clears an old mapping. */}
   });
   const targets=new Map<string,string>();
@@ -87,8 +99,12 @@ export async function resolveSourceRedirects(rows:CandidateJob[],saved:RedirectS
   const discovered=[...unique].flatMap(([k,row])=>{const target=targets.get(k);return target?[{...row,applyUrl:target}]:[];});
   const checked=new Set(due.map(([k])=>k));
   const prioritized=due.filter(([,row])=>preferred(row)===0).length;
+  // Where current feed rows lead when they cannot be used: tells us which hiring systems to support next.
+  const unsupportedCounts=new Map<string,number>();
+  for(const k of unique.keys()){const family=state[k]?.unsupported;if(family&&!targets.has(k))unsupportedCounts.set(family,(unsupportedCounts.get(family)??0)+1);}
+  const unsupported=[...unsupportedCounts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,15).map(([host,rows])=>({host,rows}));
   return {state,requests,targets,discovered,reused:[...targets.keys()].filter(k=>!checked.has(k)).length,
-    budget,resolved,prioritized,throttled};
+    budget,resolved,prioritized,throttled,unsupported,unsupportedRows:[...unsupportedCounts.values()].reduce((a,b)=>a+b,0)};
 }
 
 export function applyVerifiedRedirects(rows:CandidateJob[],targets:Map<string,string>,boards:Map<string,AtsBoardResult>) {

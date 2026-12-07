@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveSourceRedirects,applyVerifiedRedirects,originalPostingLink,sourceRedirectBudget,reviewedBoardCompanies,DEFAULT_SOURCE_REDIRECT_BUDGET,MAX_SOURCE_REDIRECT_BUDGET} from '../lib/ingestion/source-redirects';
+import {resolveSourceRedirects,applyVerifiedRedirects,originalPostingLink,sourceRedirectBudget,reviewedBoardCompanies,DEFAULT_SOURCE_REDIRECT_BUDGET,MAX_SOURCE_REDIRECT_BUDGET,UNSUPPORTED_RECHECK_DAYS,destinationFamily} from '../lib/ingestion/source-redirects';
 import {discoverAtsBoard,type AtsBoardResult} from '../lib/ats-boards';
 import {jobIdentity,type CandidateJob} from '../lib/source-normalization';
 import {sourceReviewHoldIdentity} from '../lib/ingestion/source-review-holds';
@@ -112,4 +112,28 @@ test('rate limits are reported as throttled with no resolved targets',async()=>{
   const rows=Array.from({length:4},(_,i)=>({...row,applyUrl:'https://go.vansh.nyc/T'+i}));
   const limited=await resolveSourceRedirects(rows,{},allowed,now,redirect(target,429),new Set(),new Set(),4);
   assert.equal(limited.throttled,true);assert.equal(limited.resolved,0);
+});
+
+test('links to unsupported hiring systems are recorded by system and rechecked every two weeks, not daily',async()=>{
+  const workday='https://acme.wd1.myworkdayjobs.com/External/job/A/Intern_JR-1';
+  const first=await resolveSourceRedirects([row],{},allowed,now,redirect(workday));
+  assert.equal(first.targets.size,0);
+  assert.equal(Object.values(first.state)[0].unsupported,'myworkdayjobs.com');
+  assert.deepEqual(first.unsupported,[{host:'myworkdayjobs.com',rows:1}]);
+  assert.equal(first.unsupportedRows,1);
+  const later=(days:number)=>new Date(now.getTime()+days*86400_000);
+  assert.equal((await resolveSourceRedirects([row],first.state,allowed,later(2),redirect(workday))).requests,0);
+  assert.equal((await resolveSourceRedirects([row],first.state,allowed,later(UNSUPPORTED_RECHECK_DAYS),redirect(workday))).requests,1);
+  const failed=await resolveSourceRedirects([row],{},allowed,now,(async()=>{throw new Error('network');}) as typeof fetch);
+  assert.equal(Object.values(failed.state)[0].unsupported,undefined);
+  assert.equal((await resolveSourceRedirects([row],failed.state,allowed,later(1),redirect())).requests,1);
+  const moved=await resolveSourceRedirects([row],first.state,allowed,later(UNSUPPORTED_RECHECK_DAYS),redirect());
+  assert.equal(moved.targets.size,1);assert.equal(moved.unsupportedRows,0);
+});
+
+test('destination families group hiring systems and ignore non-web links',()=>{
+  assert.equal(destinationFamily('https://acme.wd5.myworkdayjobs.com/x'),'myworkdayjobs.com');
+  assert.equal(destinationFamily('https://careers-acme.icims.com/jobs/1/job'),'icims.com');
+  assert.equal(destinationFamily('https://www.tesla.com/careers/search/job/1'),'www.tesla.com');
+  assert.equal(destinationFamily('mailto:jobs@acme.example'),null);
 });
