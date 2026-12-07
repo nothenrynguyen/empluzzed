@@ -13,11 +13,9 @@ This is the loop for every item in [ROADMAP.md](../ROADMAP.md). It is written fo
 
 ## Weekly review (replaces C8)
 
-Once a week, compare the Scoreboard with the week before: verified jobs, held jobs, new boards, visitors and search visits. Write down which item caused each change, re-order Next if the evidence says so, and post a short summary to the owner with the proposed next item. Keep dated notes in `docs/COVERAGE_<date>.md` only when there is something worth keeping.
+The "Empluzzed Weekly Review and Plan" scheduled task runs Mondays at 9:04 am Pacific and opens a new thread in the Claude project. It compares the Scoreboard with the week before: verified jobs, held jobs, new boards, visitors and search visits. It names which item caused each change, says whether Next should be re-ordered, and proposes the next item with a short file plan. It waits for the owner's approval before writing code or editing the roadmap. Keep dated notes in `docs/COVERAGE_<date>.md` only when there is something worth keeping.
 
-## Daily kickoff
-
-The "Empluzzed Morning Build Plan" scheduled task (weekdays, 9:04 am Pacific) reads this roadmap and proposes the top item with a short file plan. It waits for the owner's approval before writing code.
+Between reviews, work continues item by item in project threads, so there is no daily kickoff.
 
 ## Rules that always apply
 
