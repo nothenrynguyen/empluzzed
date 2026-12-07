@@ -105,12 +105,12 @@ function CompactJobView({ addedDates, className, jobs, totalJobCount, emptyMessa
           <span role="columnheader">Save</span>
           <span role="columnheader">{jobs.some(job => job.verification) ? "Listing" : "Apply"}</span>
           <span role="columnheader">LinkedIn</span>
-          {onHideCompany ? <span role="columnheader" aria-label="More actions" /> : null}
+          {onHideCompany ? <span role="columnheader"><span className="sr-only">More actions</span></span> : null}
         </div>
         {jobs.map((job) => {
           const location = getLocationDisplay(job.location, job.workMode);
           return (
-            <article className={`job-table-row ${onHideCompany ? "with-more-actions" : ""}`} role="row" key={job.id}>
+            <div className={`job-table-row ${onHideCompany ? "with-more-actions" : ""}`} role="row" key={job.id}>
               <div className="job-table-company" role="cell" data-label="Company">{displayText(job.company)}</div>
               <div className="job-table-title" role="cell" data-label="Position">
                 {displayText(job.title)}
@@ -136,7 +136,7 @@ function CompactJobView({ addedDates, className, jobs, totalJobCount, emptyMessa
               <div className="job-table-action" role="cell" data-label={job.verification ? "Listing" : "Apply"}><a className="button table-button primary" href={applyHref(job)} target="_blank" rel="noreferrer" title={job.verification ? "Open the employer listing. Availability is awaiting verification." : undefined} onClick={() => trackActivity("apply_click")}>{job.verification ? "Open" : "Apply"}</a></div>
               <div className="job-table-action" role="cell" data-label="LinkedIn"><a className="button table-button secondary" href={getLinkedInUrl(job)} target="_blank" rel="noreferrer">LinkedIn</a></div>
               {onHideCompany ? <div className="job-table-action" role="cell" data-label="More"><CompanyActions company={job.company} onHide={onHideCompany} /></div> : null}
-            </article>
+            </div>
           );
         })}
         {totalJobCount === 0 ? <p className="job-table-empty">{emptyMessage}</p> : null}

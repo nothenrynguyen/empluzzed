@@ -41,7 +41,7 @@ Account-free browsing combines maintained public job sources with employer caree
 
 - Name: empluzzed, styled lowercase in current product copy.
 - Voice: direct, approachable, personal, and candid about limitations, consistent with the existing homepage and About page.
-- Homepage headline commitment: "One place. No bullshit. Always free." Keep employer-link preferences in supporting explanations rather than this headline, as requested by the owner.
+- Headline commitment: "One place. No bullshit. Always free." Since December 7, 2026 it is the About page headline (the Home blurb was removed in the page audit). Keep employer-link preferences in supporting explanations rather than this headline, as requested by the owner.
 - Preserve the always-free and account-free commitments. Do not invent coverage, placement, customer, or outcome claims.
 - Never use em dashes in user-facing copy.
 
@@ -49,7 +49,7 @@ Account-free browsing combines maintained public job sources with employer caree
 
 - `README.md`: product summary and policy entry points.
 - `app/page.tsx` and `app/about/page.tsx`: existing purpose, voice, and user workflows.
-- `app/about/HowItWorks.tsx` (on /about#how-it-works, formerly /methodology): supported scope, source checks, freshness, and limitations.
+- `app/about/page.tsx` (#how-it-works, formerly /methodology): short public summary of scope, checks and freshness. Detailed rules live in code and docs.
 - `COST_POLICY.md`: operating costs and external-service constraints.
 - `ROADMAP.md` and `docs/ACTIVE_TASKS.md`: priorities and historical release evidence. Verify current operational state before repeating status or counts.
 - Existing application code and assets establish an incumbent interface. This product record does not authorize replacing its visual identity.

@@ -1,27 +1,66 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MIT_LICENSE_TEXT, sourceLicenseReview } from "@/lib/source-licenses";
 import { SiteFooter } from "../SiteFooter";
-import { DataSources } from "./DataSources";
-import { HowItWorks } from "./HowItWorks";
 
 export const metadata: Metadata = {
   title: "About | empluzzed",
-  description: "How empluzzed finds, checks and refreshes listings, where they come from, and how to share feedback.",
+  description: "Why empluzzed exists, how jobs get on the board, where they come from, and how to share feedback.",
   alternates: { canonical: "/about" },
 };
 
-/** One info page. /methodology, /sources and /feedback redirect to the sections below (see vercel.json). */
+const howItWorks = [
+  { title: "Found", copy: "From reviewed community job lists, USAJOBS, and employer career boards checked directly." },
+  { title: "Cleaned up", copy: "Duplicates are merged, and Apply goes to the employer whenever I can find their posting." },
+  { title: "Filtered", copy: "Paid internships and early-career roles in tech, data, engineering, product, design, business, finance and IT, in the U.S., Canada and U.K. Unpaid, fee-based and commission-only listings are removed." },
+  { title: "Refreshed hourly", copy: "Jobs drop off once the employer closes them." },
+];
+
+/** Lists without a license are never read, so only licensed lists are credited. */
+const repositories = sourceLicenseReview.repositories.filter((repo) => repo.status === "licensed").sort((a, b) => a.repository.localeCompare(b.repository));
+
+/** The one info page. /methodology, /sources and /feedback redirect to its sections (see vercel.json). */
 export default function AboutPage() {
   return <><main className="about-page board-page">
-    <section className="about-page-hero"><p className="eyebrow">About empluzzed</p><h1>Less searching.<br /><span>More possibilities.</span></h1><p>A simpler place to find your next internship or early-career role.<br />Free to browse, with employer application links preferred.</p></section>
-    <section className="about-story"><div><p className="eyebrow">Why it exists</p><h2>Job hunting already<br />has enough steps.</h2></div><div><p>I built empluzzed because I was tired of checking different job lists and wondering what I&apos;d missed.</p><p>I wanted one place to browse, save interesting roles and open the employer&apos;s application. No account needed to get started. Some links still open a source board before the employer application.</p><p>This is for my own job search and people like me. Always free. We&apos;re all gonna make it.</p><p className="about-story-signature">Built by Henry, for my own search and yours.</p></div></section>
-    <nav className="about-jump" aria-label="On this page"><a href="#how-it-works">How it works</a><a href="#sources">Data sources</a><a href="#feedback">Feedback</a><Link href="/privacy">Privacy</Link></nav>
-    <HowItWorks />
-    <section className="about-tracker"><div><p className="eyebrow">Make it your own</p><h2>A shortlist today.<br />A tracker when you need it.</h2><p>Save roles for later, or keep applications from any source together with dates, statuses and notes.</p><Link href="/applications">Open Applications <span aria-hidden="true">↗</span></Link></div><div className="about-storage-note"><span className="about-storage-icon" aria-hidden="true">↳</span><h3>Yours, in this browser.</h3><p>Records stay in the browser profile you&apos;re using. There&apos;s no account or cross-device sync yet. Download a backup before clearing site storage.</p></div></section>
-    <DataSources />
-    <section id="feedback" className="about-feedback" aria-labelledby="feedback-title">
-      <div><p className="eyebrow">Feedback</p><h2 id="feedback-title">Room to improve.</h2><p>Found a bug, a bad listing, or something I could make easier? Let me know. Bugs, ideas, and general thoughts are welcome.</p></div>
-      <div className="feedback-contact"><div className="feedback-contact-title"><span className="feedback-linkedin-icon" aria-hidden="true">in</span><a href="https://www.linkedin.com/posts/henrynguyen02_no-sign-up-no-bs-here-are-the-jobs-share-7494661754723921921-i2kj/" target="_blank" rel="noreferrer">Leave a comment on LinkedIn</a></div><p>Prefer a private conversation? Send me a <a href="https://www.linkedin.com/in/henrynguyen02/" target="_blank" rel="noreferrer">message on LinkedIn</a>.</p></div>
+    <section className="about-page-hero">
+      <h1>One place.<br />No bullshit.<br /><span>Always free.</span></h1>
+      <p>I got tired of checking a million job lists, then landing on sites that want an account before showing anything. So I put internships and early-career jobs in one place, cleaned up the duplicates, and link to the employer when I can.</p>
+      <p className="about-story-signature">Henry, job hunting too</p>
+    </section>
+
+    <section id="how-it-works" className="about-block" aria-labelledby="how-it-works-title">
+      <h2 id="how-it-works-title">How jobs get on the board</h2>
+      <dl className="about-steps">
+        {howItWorks.map((step) => <div key={step.title}><dt>{step.title}</dt><dd>{step.copy}</dd></div>)}
+      </dl>
+      <p className="about-note">Listings are leads, not endorsements. Check the employer&apos;s page before you apply, and never pay to apply.</p>
+    </section>
+
+    <section className="about-block" aria-labelledby="your-data-title">
+      <h2 id="your-data-title">Your saves stay with you</h2>
+      <p>Saved jobs and the <Link href="/applications">Applications tracker</Link> live in this browser. No account, no sync. Download a backup before clearing site data. Analytics is optional and off until you allow it (<Link href="/privacy">privacy details</Link>).</p>
+    </section>
+
+    <section id="sources" className="about-block" aria-labelledby="sources-title">
+      <h2 id="sources-title">Credits</h2>
+      <p>Thanks to the people who maintain the community job lists below, and to USAJOBS for federal postings. None of them run or endorse empluzzed, and empluzzed is not affiliated with any federal agency.</p>
+      <details className="about-credits">
+        <summary>Community job lists ({repositories.length})</summary>
+        <ul>
+          {repositories.map((repo) => <li key={repo.repository}>
+<a href={`https://github.com/${repo.repository}`} target="_blank" rel="noreferrer">{repo.repository}</a></li>)}
+        </ul>
+        <p>Each list is used under its MIT license. Federal listings follow the <a href="https://developer.usajobs.gov/guides/terms-of-service" target="_blank" rel="noreferrer">USAJOBS terms</a>.</p>
+        <details>
+          <summary>MIT permission notice</summary>
+          <pre>{MIT_LICENSE_TEXT}</pre>
+        </details>
+      </details>
+    </section>
+
+    <section id="feedback" className="about-block" aria-labelledby="feedback-title">
+      <h2 id="feedback-title">Feedback</h2>
+      <p>Found a bug, a bad listing, or something I could make easier? <a href="https://www.linkedin.com/posts/henrynguyen02_no-sign-up-no-bs-here-are-the-jobs-share-7494661754723921921-i2kj/" target="_blank" rel="noreferrer">Comment on the LinkedIn post</a> or <a href="https://www.linkedin.com/in/henrynguyen02/" target="_blank" rel="noreferrer">message me on LinkedIn</a>.</p>
     </section>
   </main><SiteFooter /></>;
 }

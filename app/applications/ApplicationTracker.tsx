@@ -79,7 +79,7 @@ export function ApplicationTracker() {
     <p role="status">{message}</p>
     {view === "saved" ? <TrackerSavedJobs /> : <>
     <div className="tracker-status-tabs" role="group" aria-label="Filter applications by status">{["All", ...APPLICATION_STATUSES].map((status) => <button key={status} type="button" aria-pressed={filter === status} onClick={() => setFilter(status)}>{status}</button>)}</div>
-    <div className="application-list application-table-scroll">
+    <div className="application-list application-table-scroll" tabIndex={0} role="region" aria-label="Application records">
     <table className="application-table"><caption className="sr-only">Application records</caption><thead><tr><th scope="col">Company</th><th scope="col">Position</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col">Edit</th></tr></thead><tbody>
     {applications.filter((record) => filter === "All" || effectiveStatus(record) === filter).map((record) => <tr key={record.id}>
       <td className="application-company">{record.company}</td><td className="application-position">{record.title || <span className="tracker-hint">Not set</span>}</td><td className="application-location">{record.location || <span className="tracker-hint">Not set</span>}</td>
