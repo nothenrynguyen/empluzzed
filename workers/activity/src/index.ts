@@ -32,7 +32,7 @@ async function visitorHash(id: string, secret: string) {
 async function authorized(request: Request, env: Env) {
   if (!/^[a-f0-9]{64}$/.test(env.REPORT_TOKEN_SHA256 ?? "")) return false;
   const auth = request.headers.get("Authorization") ?? "";
-  if (!/^Bearer [A-Za-z0-9_-]{43,128}$/.test(auth)) return false;
+  if (!/^Bearer [A-Za-z0-9_-]{8,128}$/.test(auth)) return false;
   const actual = await sha256(auth.slice(7));
   let difference = 0;
   for (let i = 0; i < actual.length; i++) difference |= actual.charCodeAt(i) ^ env.REPORT_TOKEN_SHA256.charCodeAt(i);

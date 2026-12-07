@@ -200,7 +200,7 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
   const redirects=await resolveSourceRedirects(candidates,redirectState,allowedRedirectSources,new Date(),fetch,careerHolds,
     new Set(previousJobs.map(job=>jobIdentity(job.applyUrl)).filter((id):id is string=>!!id)),sourceRedirectBudget(),dreamworkRedirectSources,
     reviewedBoardCompanies([...reviewedBoardHistory,...reviewedPinned]));
-  console.log("Source redirects:",JSON.stringify({budget:redirects.budget,requests:redirects.requests,resolved:redirects.resolved,prioritized:redirects.prioritized,throttled:redirects.throttled}));
+  console.log("Source redirects:",JSON.stringify({budget:redirects.budget,requests:redirects.requests,resolved:redirects.resolved,prioritized:redirects.prioritized,throttled:redirects.throttled,unsupportedRows:redirects.unsupportedRows}));
   await writeFile(`${redirectsPath}.tmp`,`${JSON.stringify(redirects.state,null,2)}\n`);
   await rename(`${redirectsPath}.tmp`,redirectsPath);
   for (const candidate of [...candidates,...redirects.discovered]) {
@@ -416,7 +416,8 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
     boardRegistry,
     verificationDiagnostics: [
       {provider:"source_redirects",attempted:redirects.requests,verified:verifiedRedirects.enriched,requests:redirects.requests,reused:redirects.reused,
-        redirects:{budget:redirects.budget,resolved:redirects.resolved,prioritized:redirects.prioritized,throttled:redirects.throttled}},
+        redirects:{budget:redirects.budget,resolved:redirects.resolved,prioritized:redirects.prioritized,throttled:redirects.throttled,
+          unsupportedRows:redirects.unsupportedRows,unsupported:redirects.unsupported}},
       {provider:"public_career_index",attempted:publicIndex.attempted,verified:publicIndex.verified,requests:publicIndex.requests,reused:publicIndex.reused,
         indexStatus:publicIndex.state.index?.status??"unused",indexed:publicIndex.state.index?.positions.length??0},
       {provider:"reviewed_career_pages",attempted:reviewedCareers.attempted,verified:reviewedCareers.verified,requests:reviewedCareers.requests,reused:reviewedCareers.reused,queue:reviewedCareers.queue},

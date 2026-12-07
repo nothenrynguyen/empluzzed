@@ -126,6 +126,10 @@ test("reports require server authentication and never allow arbitrary origins or
   assert.equal((await handleRequest(new Request("https://collector.example/report", { headers: { ...good, Origin: "https://evil.example" } }), env, day)).status, 403);
   assert.equal((await handleRequest(new Request("https://collector.example/report?range=invalid", { headers: good }), env, day)).status, 400);
   assert.equal((await handleRequest(new Request("https://collector.example/report", { headers: good }), { ...env, REPORT_TOKEN_SHA256: "" }, day)).status, 401);
+  const shareable = "sharetest123"; // Test-only short, shareable report password.
+  const shareableEnv = { ...env, REPORT_TOKEN_SHA256: await sha256(shareable) };
+  assert.equal((await handleRequest(new Request("https://collector.example/report", { headers: { Authorization: `Bearer ${shareable}`, Origin: origin } }), shareableEnv, day)).status, 200);
+  assert.equal((await handleRequest(new Request("https://collector.example/report", { headers: { Authorization: "Bearer short", Origin: origin } }), { ...env, REPORT_TOKEN_SHA256: await sha256("short") }, day)).status, 401);
   db.native.close();
 });
 
