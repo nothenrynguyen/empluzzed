@@ -1,5 +1,7 @@
 # Active project tasks
 
+December 7 C5 step 1: employer board limits raised from 400 retained / 1,000 total to 700 / 1,500. Retained boards were at 383 and rising about 5 a day, so the old limit would have failed every refresh within about 4 days. Board fetches take about 54 seconds of a 2 to 3 minute run, so the new limits stay far under the 15-minute timeout. Refreshes warn at 90% of either limit. All 320 tests, types and lint pass. Next: first reviewed board batch.
+
 December 7 U2 done: PR 25 merged; the 4:20 am PST refresh (`2a3f421`) gives 98 of 103 current Dreamwork jobs a direct employer Apply link.
 
 December 7 weekly review and G1 step 1 on branch `claude/project-thread-t8730j`; not yet hosted. Week to 8:21 am PST: current jobs 6,043 to 7,130 (Workday feed fallback about +280, C10 about +530), but net growth stalled (December 6 net +10, 78 verified additions). Visitors 117 to 191 week over week; search visits 0. G1 promoted to Now: the site now ships `sitemap.xml`, `robots.txt`, canonical links and live-count descriptions, and the job pages render the 60 newest jobs in their HTML. All 320 tests, types, lint and export build pass. Next: owner verifies the domain in Google Search Console and submits the sitemap; track search-referred visits weekly.

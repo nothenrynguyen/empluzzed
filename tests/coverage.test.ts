@@ -7,7 +7,7 @@ import { isNativeDiagnosticUrl, selectGenericListingChecks } from "../lib/ingest
 import { employerBoardIdentity } from "../lib/ingestion/reviewed-employer-coverage";
 import { currentAtsExperienceConflict } from "../lib/ingestion/ats-eligibility";
 import { createSourceListingVerifier } from "../lib/ingestion/source-verification";
-import { selectRefreshBoards, completeBoardHistory, MAX_RETAINED_BOARDS } from "../lib/ingestion/board-history";
+import { selectRefreshBoards, completeBoardHistory, MAX_RETAINED_BOARDS, MAX_REFRESH_BOARDS } from "../lib/ingestion/board-history";
 import { assessCoverage, assertCoverageSafe } from "../lib/ingestion/coverage-guard";
 import { buildListingChanges, formatListingChangesSummary } from "../lib/ingestion/listing-changes";
 import { createListingChangeEvidence } from "../lib/ingestion/listing-change-evidence";
@@ -261,6 +261,11 @@ test("retention expires and request limits fail visibly instead of silently drop
   assert.equal(selectRefreshBoards([], history, [], new Date("2027-02-01")).boards.length, 0);
   const many = { version: 1 as const, boards: Array.from({ length: MAX_RETAINED_BOARDS + 1 }, (_, i) => ({ ...history.boards[0], key: `board${i}` })) };
   assert.throws(() => selectRefreshBoards([], many, [], now), /budget exceeded/);
+  assert.equal(selectRefreshBoards([], { version: 1, boards: many.boards.slice(0, MAX_RETAINED_BOARDS) }, [], now).retained, MAX_RETAINED_BOARDS);
+  const discovered = Array.from({ length: MAX_REFRESH_BOARDS - MAX_RETAINED_BOARDS + 1 }, (_, i) => discoverAtsBoard(`https://job-boards.greenhouse.io/new${i}/jobs/1234567`, `New ${i}`, "Direct ATS")!);
+  const full = { version: 1 as const, boards: many.boards.slice(0, MAX_RETAINED_BOARDS) };
+  assert.throws(() => selectRefreshBoards(discovered, full, [], now), /budget exceeded/);
+  assert.equal(selectRefreshBoards(discovered.slice(1), full, [], now).boards.length, MAX_REFRESH_BOARDS);
   assert.throws(() => selectRefreshBoards([], { version: 1, boards: [{ ...history.boards[0], lastDiscoveredAt: "invalid" }] }, [], now), /Invalid/);
   const healthy = completeBoardHistory(history, [{ provider: "greenhouse", key: "example", company: "Example", status: "ok", rows: 1, durationMs: 1 }], new Date("2027-01-01"));
   assert.equal(selectRefreshBoards([], healthy, [], new Date("2027-02-01")).retained, 1);

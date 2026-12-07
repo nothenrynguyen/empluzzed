@@ -17,7 +17,7 @@ import { parseApplyGuySource, parseKeryxSource, parseMarkdownSource, sourceAllow
 import { createWorkdayBoard, fetchWorkdayBoard, type WorkdayBoardSeed } from "../workday";
 import { inBatches } from "./concurrency";
 import { partitionSourceReviewHolds, sourceReviewHoldIdentity } from "./source-review-holds";
-import { selectRefreshBoards, type BoardHistory } from "./board-history";
+import { selectRefreshBoards, MAX_REFRESH_BOARDS, MAX_RETAINED_BOARDS, type BoardHistory } from "./board-history";
 import type { PublicJob } from "../jobs";
 import type { BoardRefreshDiagnostic, CandidateLoadResult, SourceRefreshDiagnostic } from "./types";
 import { assertSourcePermissions } from "./source-permissions";
@@ -408,7 +408,8 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
     workdayEvidence,
     recoveryState: recovery.state,
     boardHistory: selection.history,
-    boardCoverage: { discovered: selection.discovered, retained: selection.retained },
+    boardCoverage: { discovered: selection.discovered, retained: selection.retained,
+      limits: { retained: MAX_RETAINED_BOARDS, total: MAX_REFRESH_BOARDS } },
     preScreened,
     candidates: eligibleCandidates,
     health,

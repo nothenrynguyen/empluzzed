@@ -7,8 +7,14 @@ export type BoardHistory = { version: 1; boards: KnownBoard[] };
 const RETENTION_MS = 90 * 86_400_000;
 // Permission holds can move previously discovered boards into retention without
 // increasing the total request count. Keep the independent total cap unchanged.
-export const MAX_RETAINED_BOARDS = 400;
-export const MAX_REFRESH_BOARDS = 1_000;
+// Raised December 7, 2026 (ROADMAP C5) from 400 and 1,000: retained boards grew about 5 a day
+// toward the old limit, which fails the whole refresh. Board fetches took about 54 seconds of a
+// 2 to 3 minute run for 972 boards (12 at a time), so 1,500 boards adds well under a minute
+// against the 15-minute job timeout.
+export const MAX_RETAINED_BOARDS = 700;
+export const MAX_REFRESH_BOARDS = 1_500;
+/** Share of a limit at which each refresh warns, so the limits are reviewed before they fail a run. */
+export const BOARD_BUDGET_WARNING_SHARE = 0.9;
 
 function restore(record: KnownBoard): AtsBoard {
   if (!["greenhouse", "lever", "ashby"].includes(record.provider) || !record.key?.trim() || !record.company?.trim()
@@ -51,6 +57,8 @@ export function selectRefreshBoards(discovered: Iterable<AtsBoard>, history: Boa
   if (retained.length > MAX_RETAINED_BOARDS || records.size > MAX_REFRESH_BOARDS) {
     throw new Error(`Employer board budget exceeded: ${retained.length} retained, ${records.size} total. Review coverage before publishing.`);
   }
+  if (retained.length >= MAX_RETAINED_BOARDS * BOARD_BUDGET_WARNING_SHARE || records.size >= MAX_REFRESH_BOARDS * BOARD_BUDGET_WARNING_SHARE)
+    console.warn(`Employer board budget nearly used: ${retained.length} of ${MAX_RETAINED_BOARDS} retained, ${records.size} of ${MAX_REFRESH_BOARDS} total. Review the limits in lib/ingestion/board-history.ts.`);
   const boards = [...current.values(), ...retained.map(([, record]) => restore(record))];
   return { boards, history: { version: 1 as const, boards: [...records.values()].sort((a, b) => restore(a).id.localeCompare(restore(b).id)) },
     discovered: current.size, retained: retained.length };
