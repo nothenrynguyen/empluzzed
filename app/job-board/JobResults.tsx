@@ -194,7 +194,7 @@ function CardJobView({ addedDates, className, jobs, totalJobCount, emptyMessage,
               ) : null}
               <div className="job-tile-actions">
                 <SaveButton isSaved={savedJobIds.has(job.id)} job={job} onToggle={() => onToggleSaved(job.id)} />
-                <a className="button secondary" href={getLinkedInUrl(job)} target="_blank" rel="noreferrer" aria-label={`${job.company} on LinkedIn`} title="LinkedIn">in</a>
+                <a className="button secondary" href={getLinkedInUrl(job)} target="_blank" rel="noreferrer" aria-label={`${job.company} on LinkedIn`} title="LinkedIn"><span className="linkedin-mark">in</span></a>
                 <a className="button primary apply-pill" href={job.applyUrl} target="_blank" rel="noreferrer" onClick={() => trackActivity("apply_click")}>{job.verification ? "Check listing" : "Apply"}</a>
               </div>
             </article>
@@ -215,17 +215,8 @@ function isNewListing(job: PublicJob, added: boolean) {
 
 function CompanyMark({ company }: { company: string }) {
   const [failed, setFailed] = useState(false);
-  const initial = company.trim().match(/[A-Za-z0-9]/)?.[0]?.toUpperCase() ?? "?";
-  if (!logoToken || failed) {
-    return <div className="company-monogram" aria-hidden="true" style={{ ["--mono-hue" as string]: String(hashHue(company)) }}>{initial}</div>;
-  }
+  if (!logoToken || failed) return null;
   return <CompanyLogo company={company} onError={() => setFailed(true)} />;
-}
-
-function hashHue(value: string) {
-  let hash = 0;
-  for (const char of value) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return hash % 360;
 }
 
 function CompanyLogo({ company, onError }: { company: string; onError: () => void }) {
