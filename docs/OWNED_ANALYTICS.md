@@ -95,6 +95,8 @@ To stop intake immediately set COLLECTION_ENABLED=false and redeploy the Worker.
 
 Keep owner keys outside screenshots, shell command arguments, logs and repository files. Rotate the owner key by generating a new random 32-byte base64url value locally and updating REPORT_TOKEN_SHA256 through authenticated Worker secret management. Existing keys immediately stop opening reports. Keep VISITOR_HMAC_KEY stable to preserve identity deduplication; changing it starts new pseudonymous identities and must be annotated as a continuity break.
 
+December 7, 2026 (owner decision): the report password is no longer secret. The owner shares it with anyone who asks and wants a short, memorable one, so the Worker and the unlock form now accept 8 to 128 characters (letters, digits, `-` and `_`) instead of requiring 43 or more. The report shows only aggregate counts. A short password can be guessed and the Worker has no attempt limit, so pick something not trivially guessable if the report should stay semi-private. To change it, deploy the Worker from `workers/activity`, then set `REPORT_TOKEN_SHA256` to the lowercase hex SHA-256 of the new password (Cloudflare dashboard, Workers, the activity Worker, Settings, Variables and Secrets, or `wrangler secret put REPORT_TOKEN_SHA256`). The old password stops working as soon as the secret changes.
+
 Check D1 metrics and cron execution periodically. Pruning can be delayed by quota exhaustion; recovery history can retain deleted detail for seven additional days. Do not raise free limits by upgrading. If intake pauses, preserve the gap in reporting and review abusive traffic or lower usage. Free resources have no uptime guarantee.
 
 ## Validation evidence
