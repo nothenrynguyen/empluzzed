@@ -1,6 +1,6 @@
 # Active project tasks
 
-December 7 U2 (owner request) on branch `claude/project-thread-xnukkf`; not yet hosted. Published Dreamwork jobs (103 current) opened Dreamwork instead of the application. Refreshes now look up each page's original posting link (60 published pages per run, weekly recheck) and the Apply button uses it via `directApplyUrl`; the Dreamwork page stays the identity and evidence. All 317 tests, types and lint pass. Next: after hosted runs, count current Dreamwork jobs still without a direct link.
+December 7 U2 done: PR 25 merged; the 4:20 am PST refresh (`2a3f421`) gives 98 of 103 current Dreamwork jobs a direct employer Apply link.
 
 December 7 C1 hosted-verified: run 47770655862 (11:17 pm PST December 6) updated `data/coverage-daily.json` in `f24d91b` (December 6 now 24 runs, net +10). C4 step 2 merged in PR #22; read the unsupported hiring-system split from the next few refresh reports.
 
