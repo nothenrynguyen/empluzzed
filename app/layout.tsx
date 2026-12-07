@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" data-scroll-behavior="smooth">
-      <body><HeroGravity /><SiteHeader />{children}<AnalyticsControls /><Link className="admin-link" href="/analytics" prefetch={false}>admin</Link></body>
+      <body><HeroGravity /><SiteHeader />{children}<AnalyticsControls /><aside aria-label="Site owner"><Link className="admin-link" href="/analytics" prefetch={false}>admin</Link></aside></body>
     </html>
   );
 }

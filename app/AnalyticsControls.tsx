@@ -18,7 +18,7 @@ const subscribeReady = () => () => {};
 const OPEN_PREFERENCES = "app-expo:open-analytics-preferences";
 
 export function AnalyticsPreferencesButton() {
-  return <button className="button secondary footer-preferences" type="button" aria-controls="analytics-preferences" onClick={() => window.dispatchEvent(new Event(OPEN_PREFERENCES))}>Analytics preferences</button>;
+  return <button className="button secondary footer-preferences" type="button" onClick={() => window.dispatchEvent(new Event(OPEN_PREFERENCES))}>Analytics preferences</button>;
 }
 
 export function AnalyticsControls() {
