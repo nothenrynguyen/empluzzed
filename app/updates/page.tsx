@@ -26,6 +26,6 @@ export default function UpdatesPage() {
         </li>)}
       </ol>
     </section>
-    <p className="updates-more">Curious where listings come from? <Link href="/sources">Explore our sources</Link>.</p>
+    <p className="updates-more">Curious where listings come from? <Link href="/about#sources">Explore our sources</Link>.</p>
   </main><SiteFooter /></>;
 }

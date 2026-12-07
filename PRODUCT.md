@@ -49,7 +49,7 @@ Account-free browsing combines maintained public job sources with employer caree
 
 - `README.md`: product summary and policy entry points.
 - `app/page.tsx` and `app/about/page.tsx`: existing purpose, voice, and user workflows.
-- `app/methodology/page.tsx`: supported scope, source checks, freshness, and limitations.
+- `app/about/HowItWorks.tsx` (on /about#how-it-works, formerly /methodology): supported scope, source checks, freshness, and limitations.
 - `COST_POLICY.md`: operating costs and external-service constraints.
 - `ROADMAP.md` and `docs/ACTIVE_TASKS.md`: priorities and historical release evidence. Verify current operational state before repeating status or counts.
 - Existing application code and assets establish an incumbent interface. This product record does not authorize replacing its visual identity.

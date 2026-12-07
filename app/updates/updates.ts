@@ -18,7 +18,7 @@ export const updates: MonthlyUpdate[] = [
     date: "2026-12",
     label: "December 2026",
     title: "Clearer categories and more roles",
-    description: "Split Business into two focused tabs, redesigned the Cards view as a scannable job grid, and improved role matching for AI, research, IT, security and consulting internships.",
+    description: "Added a one-click switch between boards, folded four info pages into About, split Business into two tabs, redesigned Cards as a grid and improved role matching.",
     intro: "December started with two goals: make it easier to find business roles, and stop good internships from slipping through role matching.",
     sections: [
       {
@@ -33,6 +33,14 @@ export const updates: MonthlyUpdate[] = [
         items: [
           "Cards is now a grid of job tiles you can scan at a glance: company mark, title, term or listed pay, location and date.",
           "Each tile has its own Save, LinkedIn and Apply buttons, plus a quick info toggle for company size and status.",
+        ],
+      },
+      {
+        heading: "Fewer clicks",
+        items: [
+          "Both job boards now have an Internships / Early Career switch, so you no longer go back Home to change boards.",
+          "The top bar now links straight to Internships, Early Career, Applications and About.",
+          "How the board works, Data sources and Feedback are now sections of one About page. Old links still work.",
         ],
       },
       {

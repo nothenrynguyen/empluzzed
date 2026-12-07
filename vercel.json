@@ -1,6 +1,26 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/googlea5ff0a2a2db1eb9d.html", "destination": "/googlea5ff0a2a2db1eb9d" }
+    {
+      "source": "/googlea5ff0a2a2db1eb9d.html",
+      "destination": "/googlea5ff0a2a2db1eb9d"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/methodology",
+      "destination": "/about#how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/sources",
+      "destination": "/about#sources",
+      "permanent": true
+    },
+    {
+      "source": "/feedback",
+      "destination": "/about#feedback",
+      "permanent": true
+    }
   ]
 }
