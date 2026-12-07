@@ -3,7 +3,7 @@ import { announceJobIdAliases, resolveSnapshotJobIds } from "@/lib/job-id-aliase
 import { useEffect, useState } from "react";
 import { trackActivity } from "@/lib/activity-client";
 import Link from "next/link";
-import { allSnapshotJobs, type PublicJob, type JobsSnapshot } from "@/lib/jobs";
+import { allSnapshotJobs, applyHref, type PublicJob, type JobsSnapshot } from "@/lib/jobs";
 import { VerificationStatus } from "../job-board/VerificationStatus";
 import { markSavedJobApplied, safeApplicationUrl } from "@/lib/applications";
 import { useSavedJobs } from "../useSavedJobs";
@@ -43,7 +43,7 @@ export function TrackerSavedJobs() {
     {[...ids].map((id) => {
       const live = current.get(id);
       const job = live ?? retained.get(id);
-      const url = live ? safeApplicationUrl(live.applyUrl) : null;
+      const url = live ? safeApplicationUrl(applyHref(live)) : null;
       const record = applications.find((item) => item.jobId === id);
       const status = statuses[id] ?? record?.status ?? "Saved";
       const tracked = !!record && status !== "Saved";

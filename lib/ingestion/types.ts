@@ -49,6 +49,8 @@ export type VerificationDiagnostic = {
 };
 
 export type CandidateLoadResult = {
+  /** Dreamwork page URL to the employer link that page names (used for the Apply button only). */
+  directApplyLinks?: Map<string, string>;
   reviewedCareerRequests?: number;
   reviewedCareerObservations?: import("../listing-health").ListingHealthRecord[];
   retiredBoardIds?: string[];

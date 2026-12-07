@@ -4,7 +4,7 @@ import { trackActivity } from "@/lib/activity-client";
 import { ApplicationStatusSelect } from "./ApplicationStatusSelect";
 import { VerificationStatus } from "./VerificationStatus";
 import { companyTierLabel } from "@/lib/company-tiers";
-import type { PublicJob } from "@/lib/jobs";
+import { applyHref, type PublicJob } from "@/lib/jobs";
 import {listingDateDisplay} from "@/lib/listing-date-display";
 import { displayText, getLinkedInUrl, getLocationDisplay, modeLabels, type ViewMode } from "./job-board-utils";
 
@@ -134,7 +134,7 @@ function CompactJobView({ addedDates, className, jobs, totalJobCount, emptyMessa
               </div>
               <div className="job-table-date" role="cell" data-label={addedDates?'Added':'Date'}><ListingDate job={job} added={addedDates} /></div>
               <div className="job-table-action" role="cell" data-label="Save"><SaveButton compact isSaved={savedJobIds.has(job.id)} job={job} onToggle={() => onToggleSaved(job.id)} /></div>
-              <div className="job-table-action" role="cell" data-label={job.verification ? "Listing" : "Apply"}><a className="button table-button primary" href={job.applyUrl} target="_blank" rel="noreferrer" title={job.verification ? "Open the employer listing. Availability is awaiting verification." : undefined} onClick={() => trackActivity("apply_click")}>{job.verification ? "Open" : "Apply"}</a></div>
+              <div className="job-table-action" role="cell" data-label={job.verification ? "Listing" : "Apply"}><a className="button table-button primary" href={applyHref(job)} target="_blank" rel="noreferrer" title={job.verification ? "Open the employer listing. Availability is awaiting verification." : undefined} onClick={() => trackActivity("apply_click")}>{job.verification ? "Open" : "Apply"}</a></div>
               <div className="job-table-action" role="cell" data-label="LinkedIn"><a className="button table-button secondary" href={getLinkedInUrl(job)} target="_blank" rel="noreferrer">LinkedIn</a></div>
               {onHideCompany ? <div className="job-table-action" role="cell" data-label="More"><CompanyActions company={job.company} onHide={onHideCompany} /></div> : null}
             </article>
@@ -180,7 +180,7 @@ function CardJobView({ addedDates, className, jobs, totalJobCount, emptyMessage,
               <SaveButton isSaved={savedJobIds.has(job.id)} job={job} onToggle={() => onToggleSaved(job.id)} />
               <a className="button secondary" href={getLinkedInUrl(job)} target="_blank" rel="noreferrer">LinkedIn</a>
               <button className="button secondary" type="button" onClick={() => onToggleExpanded(job.id)} aria-expanded={expandedJobId === job.id}>Info</button>
-              <a className="button primary" href={job.applyUrl} target="_blank" rel="noreferrer" onClick={() => trackActivity("apply_click")}>{job.verification ? "Check listing" : "Apply"}</a>
+              <a className="button primary" href={applyHref(job)} target="_blank" rel="noreferrer" onClick={() => trackActivity("apply_click")}>{job.verification ? "Check listing" : "Apply"}</a>
               {onHideCompany ? <CompanyActions company={job.company} onHide={onHideCompany} /> : null}
             </div>
             {expandedJobId === job.id ? (
@@ -251,7 +251,7 @@ function FederalEligibility({ job }: { job: PublicJob }) {
       {job.federal.qualifications ? <details><summary>Qualifications and education (excerpt)</summary><p>{job.federal.qualifications} Read the official announcement for the complete requirements.</p></details> : null}
       <p>USAJOBS � Retrieved {job.federal.retrievedAt.slice(0, 10)} � Closes {job.federal.closes}</p>
       <p>empluzzed is independent and is not endorsed by the U.S. government.</p>
-      <a href={job.applyUrl} target="_blank" rel="noreferrer">Read official requirements</a>
+      <a href={applyHref(job)} target="_blank" rel="noreferrer">Read official requirements</a>
     </details>
   );
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveSourceRedirects,applyVerifiedRedirects,originalPostingLink,sourceRedirectBudget,reviewedBoardCompanies,DEFAULT_SOURCE_REDIRECT_BUDGET,MAX_SOURCE_REDIRECT_BUDGET,UNSUPPORTED_RECHECK_DAYS,destinationFamily} from '../lib/ingestion/source-redirects';
+import {resolveSourceRedirects,applyVerifiedRedirects,originalPostingLink,originalDestination,withDirectApplyLinks,PUBLISHED_DREAMWORK_BUDGET,sourceRedirectBudget,reviewedBoardCompanies,DEFAULT_SOURCE_REDIRECT_BUDGET,MAX_SOURCE_REDIRECT_BUDGET,UNSUPPORTED_RECHECK_DAYS,destinationFamily} from '../lib/ingestion/source-redirects';
 import {discoverAtsBoard,type AtsBoardResult} from '../lib/ats-boards';
 import {jobIdentity,type CandidateJob} from '../lib/source-normalization';
 import {sourceReviewHoldIdentity} from '../lib/ingestion/source-review-holds';
@@ -136,4 +136,42 @@ test('destination families group hiring systems and ignore non-web links',()=>{
   assert.equal(destinationFamily('https://careers-acme.icims.com/jobs/1/job'),'icims.com');
   assert.equal(destinationFamily('https://www.tesla.com/careers/search/job/1'),'www.tesla.com');
   assert.equal(destinationFamily('mailto:jobs@acme.example'),null);
+});
+
+test('published Dreamwork listings learn the employer link their page names, for the Apply button only',async()=>{
+  const workday='https://acme.wd1.myworkdayjobs.com/External/job/Remote/Intern_JR-1';
+  const page='https://www.dreamworkhq.com/job/e4750740-bbd4-498b-9bef-85a5126fbef8';
+  const dream={...row,source:'Licensed Dreamwork feed',applyUrl:page};
+  const dw=new Set([dream.source]),published=new Set([jobIdentity(page)!]);
+  const calls:string[]=[];
+  const f=(async(value:unknown)=>{calls.push(String(value));return new Response(`<a class="job-original-link" href="${workday}">View original posting</a>`);}) as typeof fetch;
+  const first=await resolveSourceRedirects([dream],{},allowed,now,f,new Set(),published,100,dw);
+  assert.equal(first.requests,1);assert.equal(first.publishedChecked,1);
+  assert.equal(first.discovered.length,0);assert.equal(first.targets.size,0);
+  assert.equal(first.originals.get(page),workday);
+  assert.ok(calls.every(url=>url===page),'the employer destination itself is never fetched');
+  // Cached for a week; a failed recheck keeps the known link; a closed page clears it.
+  const cached=await resolveSourceRedirects([dream],first.state,allowed,new Date(now.getTime()+3*86400000),f,new Set(),published,100,dw);
+  assert.equal(cached.requests,0);assert.equal(cached.originals.get(page),workday);
+  const later=new Date(now.getTime()+8*86400000);
+  const failed=await resolveSourceRedirects([dream],first.state,allowed,later,(async()=>new Response('',{status:503})) as typeof fetch,new Set(),published,100,dw);
+  assert.equal(failed.requests,1);assert.equal(failed.originals.get(page),workday);
+  const closed=await resolveSourceRedirects([dream],first.state,allowed,later,(async()=>new Response('<p>This job is no longer available</p>')) as typeof fetch,new Set(),published,100,dw);
+  assert.equal(closed.originals.size,0);
+  // Held sources and the separate published budget still apply.
+  const held=await resolveSourceRedirects([dream],{},allowed,now,f,new Set([sourceReviewHoldIdentity(page)!]),published,100,dw);
+  assert.equal(held.requests,0);
+  const many=Array.from({length:PUBLISHED_DREAMWORK_BUDGET+5},(_,i)=>({...dream,applyUrl:`https://www.dreamworkhq.com/job/e4750740-bbd4-498b-9bef-${String(i).padStart(12,'0')}`}));
+  const capped=await resolveSourceRedirects(many,{},allowed,now,f,new Set(),new Set(many.map(r=>jobIdentity(r.applyUrl)!)),1,dw);
+  assert.equal(capped.requests,PUBLISHED_DREAMWORK_BUDGET);
+});
+
+test('original links must be safe employer destinations and only replace the Apply target',()=>{
+  assert.equal(originalDestination('https://jobs.example.com/apply/1#top'),'https://jobs.example.com/apply/1');
+  for(const bad of [null,'javascript:alert(1)','http://jobs.example.com/1','https://u:p@jobs.example.com/1','https://jobs.example.com:8443/1',
+    'https://www.dreamworkhq.com/job/x','/job/other','https://localhost/'])assert.equal(originalDestination(bad),null,String(bad));
+  const page='https://www.dreamworkhq.com/job/e4750740-bbd4-498b-9bef-85a5126fbef8';
+  const jobs=[{applyUrl:page,directApplyUrl:'https://stale.example.com/1'},{applyUrl:target,directApplyUrl:'https://stale.example.com/2'},{applyUrl:page.replace('85a5','95a5')}];
+  const out=withDirectApplyLinks(jobs,new Map([[page,'https://jobs.example.com/apply/1'],[target,'https://jobs.example.com/apply/2']]));
+  assert.deepEqual(out,[{applyUrl:page,directApplyUrl:'https://jobs.example.com/apply/1'},{applyUrl:target},{applyUrl:page.replace('85a5','95a5')}]);
 });
