@@ -11,6 +11,7 @@ Update this table when a milestone lands or at the weekly review. Sources: `data
 | Measure | December 6, 2026 (10:20 pm PST refresh) | Direction |
 | --- | --- | --- |
 | Current verified jobs | 7,136 | Up |
+| Verified additions per day (7-day average) | 327 (November 30 to December 6, [daily file](data/coverage-daily.json)) | Up |
 | Held waiting on verification | 7,191 (6,476 on employer identity) | Down |
 | Unique opportunities seen | 19,828 | Up |
 | Boards refreshed / cap | 972 / 1,000 (913 healthy, 58 Workday disabled) | Room to grow |
@@ -22,6 +23,7 @@ Update this table when a milestone lands or at the weekly review. Sources: `data
 The one or two items being worked on. Finish these before pulling from Next.
 
 - [ ] **C1. Daily coverage scoreboard.** Add a per-Pacific-day rollup (verified additions, removals by category, net change, verification requests used, by source family) to the committed refresh output, bounded like the existing history, and checked each refresh. *Why:* without it we cannot tell which work adds jobs. *Done when:* one file answers "how many verified jobs did we add yesterday, and from where."
+  - Status (December 7, 2026): built and backfilled from git history, not yet hosted. `data/coverage-daily.json` holds one row per Pacific day (verified additions, restorations from held, additions by source family, jobs that left current, removal categories, verification requests, net change), kept for 120 days and updated by every refresh; `data/refresh-report.json` carries yesterday plus the 7-day average under `dailyCoverage`. Backfill for November 30 to December 6 averages 327 verified additions a day. Leave unchecked until a hosted refresh updates the file.
 - [ ] **C4. Drain the employer-identity backlog.** Step 1 (150 lookups per run, reviewed employers first) merged December 4 in PR #16. Hosted result: each run spends all 150 lookups but finds only about 2 new employer targets, and identity holds rose from 5,920 to 6,476 (partly from the roles recovered in C10). *Next:* measure why Dreamwork and Vansh rows rarely resolve, and test matching them to already reviewed employer boards by company and title instead of raising the budget to 200. *Done when:* identity holds fall by 1,000 with no rise in quarantine or rejected-on-review rates.
 
 ## Next
