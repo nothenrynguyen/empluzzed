@@ -77,7 +77,7 @@ export function HeroGravity() {
     const click = (event: MouseEvent) => {
       if (motion.matches || event.button !== 0 || event.detail === 0) return;
       const clicked = event.target;
-      if (!(clicked instanceof Element) || clicked.closest('a,button,input,select,textarea,label,summary,[role="button"],[role="checkbox"],.filters,.job-card,table')) return;
+      if (!(clicked instanceof Element) || clicked.closest('a,button,input,select,textarea,label,summary,[role="button"],[role="checkbox"],.filters,.job-card,.job-tile,table')) return;
       const bounds = surface.getBoundingClientRect();
       const rippleX = event.clientX - bounds.left;
       const rippleY = event.clientY - bounds.top;

@@ -18,7 +18,7 @@ export const updates: MonthlyUpdate[] = [
     date: "2026-12",
     label: "December 2026",
     title: "Clearer categories and more roles",
-    description: "Split Business into Operations / Supply Chain and Marketing / Sales tabs. Better role matching now recognizes AI, research, IT, security and consulting internships that were missed before.",
+    description: "Split Business into two focused tabs, redesigned the Cards view as a scannable job grid, and improved role matching for AI, research, IT, security and consulting internships.",
     intro: "December started with two goals: make it easier to find business roles, and stop good internships from slipping through role matching.",
     sections: [
       {
@@ -26,6 +26,13 @@ export const updates: MonthlyUpdate[] = [
         items: [
           "Business is now two tabs: Operations / Supply Chain and Marketing / Sales, so each list is shorter and more focused.",
           "Role shortcuts and filters were updated to match the new tabs.",
+        ],
+      },
+      {
+        heading: "Cards view",
+        items: [
+          "Cards is now a grid of job tiles you can scan at a glance: company mark, title, term or listed pay, location and date.",
+          "Each tile has its own Save, LinkedIn and Apply buttons, plus a quick info toggle for company size and status.",
         ],
       },
       {
