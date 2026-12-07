@@ -9,7 +9,6 @@ import {listingDateDisplay} from "@/lib/listing-date-display";
 import { displayText, getLinkedInUrl, getLocationDisplay, modeLabels, type ViewMode } from "./job-board-utils";
 
 const logoToken = process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN;
-const showCompanyLogos = Boolean(logoToken);
 
 function ListingDate({ job, added=false, showLabel=false }: { job: PublicJob; added?:boolean; showLabel?:boolean }) {
   const {text,dateTime,explanation}=listingDateDisplay(job,added);
@@ -160,51 +159,82 @@ function CardJobView({ addedDates, className, jobs, totalJobCount, emptyMessage,
 }) {
   return (
     <div className={`layout-panel cards-panel ${className}`}>
-      <div className="job-list">
-        {jobs.map((job) => (
-          <article className={`job-card ${showCompanyLogos ? "with-logo" : ""}`} key={job.id}>
-            {showCompanyLogos ? <CompanyLogo company={job.company} /> : null}
-            <div className="job-main">
-              <p className="company">{displayText(job.company)}</p>
-              <h2>{displayText(job.title)}</h2>
+      <div className="job-grid">
+        {jobs.map((job) => {
+          const location = getLocationDisplay(job.location, job.workMode);
+          const workMode = modeLabels[job.workMode];
+          const highlight = job.salary ? displayText(job.salary) : job.term !== "Not stated" ? displayText(job.term) : null;
+          const place = [workMode === "Remote" && !/remote/i.test(location.compact) ? "Remote" : location.compact, workMode && workMode !== "Remote" ? workMode : ""].filter(Boolean).join(" · ");
+          const isExpanded = expandedJobId === job.id;
+          return (
+            <article className="job-tile" key={job.id}>
+              <div className="job-tile-top">
+                <CompanyMark company={job.company} />
+                {isNewListing(job, addedDates) ? <span className="new-badge">New</span> : null}
+                <div className="job-tile-tools">
+                  <button className="tile-icon-button" type="button" onClick={() => onToggleExpanded(job.id)} aria-expanded={isExpanded} aria-label={`Company info for ${job.company}`} title="Company info">i</button>
+                  {onHideCompany ? <CompanyActions company={job.company} onHide={onHideCompany} /> : null}
+                </div>
+              </div>
+              <p className="job-tile-company">{displayText(job.company)}</p>
+              <h2 className="job-tile-title" title={displayText(job.title)}>{displayText(job.title)}</h2>
               <VerificationStatus job={job} />
               <FederalEligibility job={job} />
-              <div className="job-meta">
-                <span>{getLocationDisplay(job.location, job.workMode).full}</span>
-                {modeLabels[job.workMode] ? <span>{modeLabels[job.workMode]}</span> : null}
-                {job.term !== "Not stated" ? <span>{displayText(job.term)}</span> : null}
-                <ListingDate job={job} added={addedDates} showLabel />
+              <div className="job-tile-highlight">
+                {highlight ? <strong className={job.salary ? "is-pay" : ""}>{highlight}</strong> : null}
+                {job.salary && job.term !== "Not stated" ? <span>{displayText(job.term)}</span> : null}
+                {place ? <span className="job-tile-place" title={location.full}>{place}</span> : null}
               </div>
-            </div>
-            <div className="actions">
-              <SaveButton isSaved={savedJobIds.has(job.id)} job={job} onToggle={() => onToggleSaved(job.id)} />
-              <a className="button secondary" href={getLinkedInUrl(job)} target="_blank" rel="noreferrer">LinkedIn</a>
-              <button className="button secondary" type="button" onClick={() => onToggleExpanded(job.id)} aria-expanded={expandedJobId === job.id}>Info</button>
-              <a className="button primary" href={job.applyUrl} target="_blank" rel="noreferrer" onClick={() => trackActivity("apply_click")}>{job.verification ? "Check listing" : "Apply"}</a>
-              {onHideCompany ? <CompanyActions company={job.company} onHide={onHideCompany} /> : null}
-            </div>
-            {expandedJobId === job.id ? (
-              <div className="job-info">
-                <p><strong>Employees:</strong> {job.employeeCount ? `${job.employeeCount.toLocaleString()}+` : "Not listed"}</p>
-                <p><strong>Status:</strong> {companyTierLabel(job.company)}</p>
+              <p className="job-tile-date"><ListingDate job={job} added={addedDates} showLabel /></p>
+              {isExpanded ? (
+                <div className="job-tile-info">
+                  <p><strong>Employees:</strong> {job.employeeCount ? `${job.employeeCount.toLocaleString()}+` : "Not listed"}</p>
+                  <p><strong>Status:</strong> {companyTierLabel(job.company)}</p>
+                </div>
+              ) : null}
+              <div className="job-tile-actions">
+                <SaveButton isSaved={savedJobIds.has(job.id)} job={job} onToggle={() => onToggleSaved(job.id)} />
+                <a className="button secondary" href={getLinkedInUrl(job)} target="_blank" rel="noreferrer" aria-label={`${job.company} on LinkedIn`} title="LinkedIn">in</a>
+                <a className="button primary apply-pill" href={job.applyUrl} target="_blank" rel="noreferrer" onClick={() => trackActivity("apply_click")}>{job.verification ? "Check listing" : "Apply"}</a>
               </div>
-            ) : null}
-          </article>
-        ))}
+            </article>
+          );
+        })}
         {totalJobCount === 0 ? <p className="state-card">{emptyMessage}</p> : null}
       </div>
     </div>
   );
 }
 
-function CompanyLogo({ company }: { company: string }) {
+const NEW_LISTING_MS = 24 * 60 * 60 * 1000;
+
+function isNewListing(job: PublicJob, added: boolean) {
+  const timestamp = Date.parse((added ? job.firstPublishedAt : job.postedAt) ?? "");
+  return Number.isFinite(timestamp) && Date.now() - timestamp < NEW_LISTING_MS;
+}
+
+function CompanyMark({ company }: { company: string }) {
   const [failed, setFailed] = useState(false);
-  if (!logoToken || failed) return null;
+  const initial = company.trim().match(/[A-Za-z0-9]/)?.[0]?.toUpperCase() ?? "?";
+  if (!logoToken || failed) {
+    return <div className="company-monogram" aria-hidden="true" style={{ ["--mono-hue" as string]: String(hashHue(company)) }}>{initial}</div>;
+  }
+  return <CompanyLogo company={company} onError={() => setFailed(true)} />;
+}
+
+function hashHue(value: string) {
+  let hash = 0;
+  for (const char of value) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % 360;
+}
+
+function CompanyLogo({ company, onError }: { company: string; onError: () => void }) {
+  if (!logoToken) return null;
 
   const logoUrl = `https://img.logo.dev/name/${encodeURIComponent(company)}?token=${encodeURIComponent(logoToken)}&size=80&format=png&theme=dark&fallback=404`;
   return (
     <div className="company-logo" aria-hidden="true">
-      <Image src={logoUrl} alt="" width={40} height={40} unoptimized onError={() => setFailed(true)} />
+      <Image src={logoUrl} alt="" width={40} height={40} unoptimized onError={onError} />
     </div>
   );
 }
@@ -219,7 +249,7 @@ function SaveButton({ compact = false, isSaved, job, onToggle }: { compact?: boo
 
   return (
     <div className="saved-job-controls"><button className={`button save-button ${compact ? "compact-save" : "secondary"} ${isSaved ? "saved" : ""}`} type="button" onClick={handleToggle} aria-pressed={isSaved} aria-label={`${action}: ${job.title} at ${job.company}`} title={action}>
-      <span className={sparkleBurst > 0 ? "save-star sparkling" : "save-star"} aria-hidden="true" key={`star-${sparkleBurst}`}>?</span>
+      <span className={sparkleBurst > 0 ? "save-star sparkling" : "save-star"} aria-hidden="true" key={`star-${sparkleBurst}`}>★</span>
       {sparkleBurst > 0 ? <span className="save-sparkles" aria-hidden="true" key={`sparkles-${sparkleBurst}`}><span /><span /><span /><span /><span /><span /></span> : null}
       {compact ? <span className="sr-only">{isSaved ? "Saved" : "Save"}</span> : isSaved ? "Saved" : "Save"}
     </button>
@@ -249,7 +279,7 @@ function FederalEligibility({ job }: { job: PublicJob }) {
       <summary>{job.federal.citizenshipRequired ? "U.S. citizenship required" : "Federal eligibility requirements"}</summary>
       <p>{job.federal.eligibility}</p>
       {job.federal.qualifications ? <details><summary>Qualifications and education (excerpt)</summary><p>{job.federal.qualifications} Read the official announcement for the complete requirements.</p></details> : null}
-      <p>USAJOBS � Retrieved {job.federal.retrievedAt.slice(0, 10)} � Closes {job.federal.closes}</p>
+      <p>USAJOBS · Retrieved {job.federal.retrievedAt.slice(0, 10)} · Closes {job.federal.closes}</p>
       <p>empluzzed is independent and is not endorsed by the U.S. government.</p>
       <a href={job.applyUrl} target="_blank" rel="noreferrer">Read official requirements</a>
     </details>

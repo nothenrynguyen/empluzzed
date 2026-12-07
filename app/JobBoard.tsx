@@ -177,7 +177,7 @@ export function JobBoard({ type }: JobBoardProps) {
           aria-pressed={savedOnly}
           title="Saved in this browser"
         >
-          <span aria-hidden="true">?</span> Saved {savedInCollectionCount + unavailableSaved.length}
+          <span aria-hidden="true">★</span> Saved {savedInCollectionCount + unavailableSaved.length}
         </button>
       </div>
       <div className="hidden-companies-toolbar"><button className="hidden-companies-toggle" type="button" aria-expanded={hiddenCompaniesOpen} aria-controls="hidden-companies-panel" title="Companies hidden in this browser" onClick={() => setHiddenCompaniesOpen((open) => !open)}>{hiddenCompaniesOpen ? "Hide company list" : "Show hidden companies"} ({hiddenCompanies.length})</button></div>
