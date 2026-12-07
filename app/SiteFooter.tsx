@@ -7,7 +7,8 @@ export function SiteFooter() {
       <span>empluzzed · Always free.</span>
       <Link href="/privacy">Privacy</Link>
       <AnalyticsPreferencesButton />
-      <Link className="feedback-link" href="/feedback">Feedback</Link>
+      <Link href="/updates">Updates</Link>
+      <Link className="feedback-link" href="/about#feedback">Feedback</Link>
       <span className="creator-credit">
         <span>made by</span>
         <a href="https://www.linkedin.com/in/henrynguyen02/" target="_blank" rel="noreferrer">

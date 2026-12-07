@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PublicJob } from "../lib/jobs";
-import { boardDescription, INDEXED_PAGES, NOT_INDEXED_PATHS, sitemapEntries, SITE_URL, summarizeBoard } from "../lib/seo";
+import { readFileSync } from "node:fs";
+import { boardDescription, INDEXED_PAGES, MERGED_INTO_ABOUT, NOT_INDEXED_PATHS, sitemapEntries, SITE_URL, summarizeBoard } from "../lib/seo";
 
 const job = (id: string, company: string, firstPublishedAt?: string, postedAt = "2026-12-01T00:00:00Z"): PublicJob => ({
   id, company, title: `Role ${id}`, term: "Summer 2027", location: "Remote", workMode: "remote", postedAt,
@@ -14,13 +15,23 @@ test("sitemap lists public pages and monthly updates, never owner or personal pa
   const entries = sitemapEntries(["2026-12", "2026-11"], refreshed);
   const urls = entries.map((entry) => entry.url);
   assert.equal(urls[0], SITE_URL);
-  for (const path of ["/internships", "/jobs", "/sources", "/updates"]) assert.ok(urls.includes(`${SITE_URL}${path}`), path);
+  for (const path of ["/internships", "/jobs", "/about", "/updates"]) assert.ok(urls.includes(`${SITE_URL}${path}`), path);
   assert.ok(urls.includes(`${SITE_URL}/updates/2026-12`));
   for (const path of NOT_INDEXED_PATHS) assert.ok(!urls.some((url) => url.startsWith(`${SITE_URL}${path}`)), path);
   assert.equal(new Set(urls).size, urls.length);
   assert.deepEqual(entries.find((entry) => entry.url === `${SITE_URL}/internships`)?.lastModified, refreshed);
   assert.equal(entries.find((entry) => entry.url === `${SITE_URL}/about`)?.lastModified, undefined);
   assert.ok(INDEXED_PAGES.every((page) => page.priority > 0 && page.priority <= 1));
+});
+
+test("pages merged into About redirect permanently and leave the sitemap", () => {
+  const vercel = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")) as { redirects?: { source: string; destination: string; permanent?: boolean }[] };
+  const urls = sitemapEntries([], null).map((entry) => entry.url);
+  for (const { source, destination } of MERGED_INTO_ABOUT) {
+    assert.ok(!urls.includes(`${SITE_URL}${source}`), `${source} should not be in the sitemap`);
+    assert.ok(destination.startsWith("/about#"), destination);
+    assert.deepEqual(vercel.redirects?.find((redirect) => redirect.source === source), { source, destination, permanent: true });
+  }
 });
 
 test("board summary counts employers once and lists the newest jobs first", () => {

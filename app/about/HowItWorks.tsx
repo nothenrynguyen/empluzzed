@@ -1,12 +1,4 @@
-import type { Metadata } from "next";
 import { MethodologyStats } from "../MethodologyStats";
-import { PageTransition } from "../PageTransition";
-import { SiteFooter } from "../SiteFooter";
-
-export const metadata: Metadata = {
-  title: "Methodology | empluzzed",
-  description: "How empluzzed finds, checks, filters, and refreshes job listings.",
-};
 
 const steps = [
   {
@@ -41,36 +33,28 @@ const steps = [
   },
 ];
 
-export default function MethodologyPage() {
-  return <PageTransition>
-    <main className="board-page">
-      <section className="methodology-shell">
-        <div className="methodology-hero">
-          <p className="eyebrow">How the board works</p>
-          <h1>Broad coverage.<br />Clear rules.</h1>
-          <p>Here is how I decide what makes it onto the board.</p>
-        </div>
-        <MethodologyStats />
-        <section className="methodology-grid" aria-label="Listing methodology">
-          {steps.map((step) => (
-            <article className="methodology-card" key={step.number}>
-              <span>{step.number}</span>
-              <h2>{step.title}</h2>
-              <p>{step.copy}</p>
-            </article>
-          ))}
-        </section>
-        <section className="limitations">
-          <p className="eyebrow">Reality check</p>
-          <h2>Is every listing perfect? lol no.</h2>
-          <div>
-            <p>I filter obvious junk and check employer records, but I do not personally review every job or company. Treat listings as leads, not endorsements.</p>
-            <p>Jobs close, links break, and posting dates can be unclear. Check the employer&apos;s page for availability, pay, location, and eligibility.</p>
-            <p>If something looks off, trust your gut. Research the employer and never pay to apply.</p>
-          </div>
-        </section>
-      </section>
-      <SiteFooter />
-    </main>
-  </PageTransition>;
+/** How listings are found, checked and refreshed. Lives on /about#how-it-works (formerly /methodology). */
+export function HowItWorks() {
+  return <section id="how-it-works" className="about-how" aria-labelledby="how-it-works-title">
+    <div className="about-section-heading"><div><p className="eyebrow">How the board works</p><h2 id="how-it-works-title">Broad coverage. Clear rules.</h2><p className="about-section-lede">Here is how I decide what makes it onto the board.</p></div></div>
+    <MethodologyStats />
+    <div className="methodology-grid" role="list" aria-label="Listing methodology">
+      {steps.map((step) => (
+        <article className="methodology-card" role="listitem" key={step.number}>
+          <span>{step.number}</span>
+          <h3>{step.title}</h3>
+          <p>{step.copy}</p>
+        </article>
+      ))}
+    </div>
+    <section className="limitations">
+      <p className="eyebrow">Reality check</p>
+      <h3>Is every listing perfect? lol no.</h3>
+      <div>
+        <p>I filter obvious junk and check employer records, but I do not personally review every job or company. Treat listings as leads, not endorsements.</p>
+        <p>Jobs close, links break, and posting dates can be unclear. Check the employer&apos;s page for availability, pay, location, and eligibility.</p>
+        <p>If something looks off, trust your gut. Research the employer and never pay to apply.</p>
+      </div>
+    </section>
+  </section>;
 }

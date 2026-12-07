@@ -6,7 +6,7 @@ export const ANALYTICS_CONSENT_KEY = validActivityEndpoint(process.env.NEXT_PUBL
   ? "app-expo.analytics-consent.v2" : "app-expo.analytics-consent.v1";
 export const CONSENT_LIFETIME_MS = 180 * 24 * 60 * 60 * 1000;
 export type AnalyticsConsent = "unset" | "allowed" | "denied";
-const PUBLIC_PATHS = new Set(["/", "/internships", "/jobs", "/methodology", "/sources", "/privacy", "/about", "/feedback"]);
+const PUBLIC_PATHS = new Set(["/", "/internships", "/jobs", "/privacy", "/about"]);
 
 export function parseAnalyticsConsent(raw: string | null, now = Date.now()): AnalyticsConsent {
   try {

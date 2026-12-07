@@ -15,12 +15,16 @@ export const INDEXED_PAGES: ReadonlyArray<{ path: string; changeFrequency: "hour
   { path: "/", changeFrequency: "hourly", priority: 1 },
   { path: "/internships", changeFrequency: "hourly", priority: 0.9 },
   { path: "/jobs", changeFrequency: "hourly", priority: 0.9 },
-  { path: "/sources", changeFrequency: "daily", priority: 0.5 },
-  { path: "/methodology", changeFrequency: "weekly", priority: 0.4 },
-  { path: "/about", changeFrequency: "monthly", priority: 0.4 },
+  { path: "/about", changeFrequency: "daily", priority: 0.5 },
   { path: "/updates", changeFrequency: "weekly", priority: 0.4 },
-  { path: "/feedback", changeFrequency: "monthly", priority: 0.2 },
   { path: "/privacy", changeFrequency: "monthly", priority: 0.2 },
+];
+
+/** Pages folded into /about. vercel.json sends each to its section with a permanent (308) redirect. */
+export const MERGED_INTO_ABOUT: ReadonlyArray<{ source: string; destination: string }> = [
+  { source: "/methodology", destination: "/about#how-it-works" },
+  { source: "/sources", destination: "/about#sources" },
+  { source: "/feedback", destination: "/about#feedback" },
 ];
 
 export const NOT_INDEXED_PATHS = ["/analytics", "/applications"] as const;
