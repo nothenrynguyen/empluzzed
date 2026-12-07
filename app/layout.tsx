@@ -5,8 +5,10 @@ import "./job-board.css";
 import { HeroGravity } from "./HeroGravity";
 import { SiteHeader } from "./SiteHeader";
 import { AnalyticsControls } from "./AnalyticsControls";
+import { SITE_URL } from "@/lib/seo";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "empluzzed",
   description: "Find internships and early-career jobs, save your shortlist, and apply on employer sites.",
   referrer: "strict-origin",

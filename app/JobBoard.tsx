@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { countSavedJobs, filterJobs, getAvailableMetroOptions, getJobTerms } from "@/lib/job-board";
 import { formatSnapshotAge } from "@/lib/job-locations";
 import type { JobsSnapshot } from "@/lib/jobs";
@@ -25,6 +25,8 @@ import {BoardFreshnessControls} from "./job-board/BoardFreshnessControls";
 
 type JobBoardProps = {
   type: "internships" | "fulltime";
+  /** Shown until the snapshot loads; the pages pass a server-rendered list of the newest jobs. */
+  loading?: ReactNode;
 };
 
 const EMPTY_JOBS: JobsSnapshot["jobs"] = [];
@@ -46,7 +48,7 @@ function BoardStatus({ message, error = false }: { message: string; error?: bool
   return <p className="sr-only" role={error ? "alert" : "status"} aria-atomic="true">{announcement}</p>;
 }
 
-export function JobBoard({ type }: JobBoardProps) {
+export function JobBoard({ type, loading }: JobBoardProps) {
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, getServerReducedMotion);
   const searchParams = useSearchParams();
   const router=useRouter();
@@ -146,7 +148,7 @@ export function JobBoard({ type }: JobBoardProps) {
   });
 
   if (error) return <><BoardStatus error message="The latest job snapshot could not be loaded. Please try again shortly." /><p className="state-card">The latest job snapshot could not be loaded. Please try again shortly.</p></>;
-  if (!snapshot) return <><BoardStatus message="Loading jobs..." /><p className="state-card">Loading jobs...</p></>;
+  if (!snapshot) return <><BoardStatus message="Loading jobs..." />{loading ?? <p className="state-card">Loading jobs...</p>}</>;
 
   const { pageCount, safePage, startIndex, endIndex } = getPaginationState(jobs.length, page);
   const visibleJobs = jobs.slice(startIndex, endIndex);

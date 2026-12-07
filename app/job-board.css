@@ -510,3 +510,9 @@
   .location-popover { position:static; width:100%; max-width:100%; margin-top:8px; }
   .location-popover::after { display:none; }
 }
+
+.static-board h2 { margin:18px 0 10px; color:var(--ink); font-size:16px; }
+.static-board ul { margin:0; padding:0; list-style:none; display:grid; gap:8px; }
+.static-board li { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; }
+.static-board li a { color:var(--accent-bright); font-weight:600; }
+.static-board li span { font-size:14px; }
