@@ -59,7 +59,7 @@ export function AnalyticsDashboard() {
     {unlocked ? <h1 className="sr-only">Analytics dashboard</h1> : <form className="analytics-access" onSubmit={connect}>
       <h1>Analytics dashboard</h1>
       <input type="text" name="username" autoComplete="username" value="empluzzed-owner" readOnly hidden />
-      <label><span className="sr-only">Password</span><input name="password" type="password" placeholder="Password" autoComplete="current-password" spellCheck={false} required minLength={43} maxLength={128} value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
+      <label><span className="sr-only">Password</span><input name="password" type="password" placeholder="Password" autoComplete="current-password" spellCheck={false} required minLength={8} maxLength={128} value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
       <button className="button primary" disabled={loading || !reportsConfigured}>{loading ? "Opening..." : "Open dashboard"}</button>
       <p role="status" aria-live="polite">{message}</p>
     </form>}
