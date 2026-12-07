@@ -1,5 +1,7 @@
 # Active project tasks
 
+December 7 weekly review and G1 step 1 on branch `claude/project-thread-t8730j`; not yet hosted. Week to 8:21 am PST: current jobs 6,043 to 7,130 (Workday feed fallback about +280, C10 about +530), but net growth stalled (December 6 net +10, 78 verified additions). Visitors 117 to 191 week over week; search visits 0. G1 promoted to Now: the site now ships `sitemap.xml`, `robots.txt`, canonical links and live-count descriptions, and the job pages render the 60 newest jobs in their HTML. All 320 tests, types, lint and export build pass. Next: owner verifies the domain in Google Search Console and submits the sitemap; track search-referred visits weekly.
+
 December 7 U2 (owner request) on branch `claude/project-thread-xnukkf`; not yet hosted. Published Dreamwork jobs (103 current) opened Dreamwork instead of the application. Refreshes now look up each page's original posting link (60 published pages per run, weekly recheck) and the Apply button uses it via `directApplyUrl`; the Dreamwork page stays the identity and evidence. All 317 tests, types and lint pass. Next: after hosted runs, count current Dreamwork jobs still without a direct link.
 
 December 7 C1 hosted-verified: run 47770655862 (11:17 pm PST December 6) updated `data/coverage-daily.json` in `f24d91b` (December 6 now 24 runs, net +10). C4 step 2 merged in PR #22; read the unsupported hiring-system split from the next few refresh reports.
