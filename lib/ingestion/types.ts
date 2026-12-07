@@ -61,7 +61,7 @@ export type CandidateLoadResult = {
   workdayEvidence?: ReturnType<typeof import("./workday-continuity").currentWorkdayEvidence>;
   recoveryState?: import("./employer-recovery").RecoveryState;
   boardHistory: import("./board-history").BoardHistory;
-  boardCoverage: { discovered: number; retained: number };
+  boardCoverage: { discovered: number; retained: number; limits?: { retained: number; total: number } };
   preScreened?: Array<{ url: string; outcome: "employer" | "role" | "closed" | "pendingVerification" }>;
   candidates: CandidateJob[];
   health: JobsSnapshot["sourceHealth"];
