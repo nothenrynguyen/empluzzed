@@ -38,6 +38,7 @@ import { admitWithCurrentEmployerEvidence, continuityMatcher, type EmployerConti
 import { isRecoveryLive, recoveryEvidenceAt, recentRecoveryDenials } from "../lib/ingestion/employer-recovery";
 import { parseSmartRecruitersJobUrl } from "../lib/smartrecruiters";
 import { isInCollection } from "../lib/job-collections";
+import { coverageDailySummary, pacificDate, updateCoverageDaily, type CoverageDailyHistory } from "../lib/coverage-daily";
 import { deduplicateCrossSourceJobs } from "../lib/job-dedup";
 import { getFreshnessRejection } from "../lib/job-freshness";
 import { buildJobInsightsDay, updateJobInsightsHistory, type JobInsightsHistory } from "../lib/job-insights";
@@ -606,7 +607,15 @@ async function main() {
       workdayOpportunities: new Set(rows.map(row => workdayEvidenceKey(row.applyUrl)).filter(Boolean)).size,
     })).sort((a, b) => b.uniqueOpportunities - a.uniqueOpportunities),
   } };
-  await writeFile(path.join(root, "data/refresh-report.json"), `${JSON.stringify(refreshReport, null, 2)}\n`);
+  const coverageDailyPath = path.join(root, "data/coverage-daily.json");
+  const coverageDaily = updateCoverageDaily(await readFile(coverageDailyPath, "utf8").then(value => JSON.parse(value) as CoverageDailyHistory).catch(() => null), {
+    runAt: snapshot.generatedAt, previousCurrent: previous?.jobs ?? [], current: jobs, held: awaitingVerification, previousHeld: previous?.awaitingVerification ?? [],
+    removalCategories: listingChanges.categoryCounts ?? {}, identity: opportunityIdentity,
+    verificationRequests: (refreshReport.verification as { requests?: number }[]).reduce((sum, row) => sum + (row.requests ?? 0), 0),
+  });
+  await writeFile(coverageDailyPath, `${JSON.stringify(coverageDaily, null, 2)}\n`);
+  await writeFile(path.join(root, "data/refresh-report.json"), `${JSON.stringify({ ...refreshReport,
+    dailyCoverage: { path: "data/coverage-daily.json", ...coverageDailySummary(coverageDaily, pacificDate(snapshot.generatedAt)) } }, null, 2)}\n`);
   await writeFile(path.join(root, "data/listing-changes.json"), `${JSON.stringify(listingChanges, null, 2)}\n`);
   if (refreshReport.status === "failed") throw new Error("All sources failed; snapshot publication blocked.");
   if (refreshReport.status === "degraded" || awaitingVerification.length) {
