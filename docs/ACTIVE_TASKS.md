@@ -1,5 +1,7 @@
 # Active project tasks
 
+December 7 C1 hosted-verified: run 47770655862 (11:17 pm PST December 6) updated `data/coverage-daily.json` in `f24d91b` (December 6 now 24 runs, net +10). C4 step 2 merged in PR #22; read the unsupported hiring-system split from the next few refresh reports.
+
 December 7 C4 step 2 on branch `claude/project-thread-s0kpiu`; not yet hosted. Of 3,635 Dreamwork and Vansh rows held on employer identity, 3,359 already resolve to hiring systems other than Greenhouse, Lever or Ashby, and were re-fetched daily. They now wait 14 days between checks, and the refresh report counts where they lead by hiring system. All 315 tests, types and lint pass. Next: read the system split after a few hosted runs and propose support for the largest one. C1 (PR #21) merged; confirm the first hosted refresh appends to `data/coverage-daily.json`.
 
 December 7 C1 daily coverage scoreboard built on branch `claude/project-thread-s0kpiu`; not yet hosted. Each refresh adds its deltas to `data/coverage-daily.json` (one row per Pacific day, 120 days) and the refresh report shows yesterday and the 7-day average. Backfilled November 30 to December 6 from published commits: 78 to 872 verified additions a day (average 327, the December 4 spike is the C10 role recovery); December 6 added 78, lost 62, net +16. All 313 tests, types and lint pass. Next: confirm the first hosted refresh appends to the file, then check C1.
