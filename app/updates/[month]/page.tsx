@@ -13,7 +13,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ month: string }> }): Promise<Metadata> {
   const update = findUpdate((await params).month);
   if (!update) return {};
-  return { title: `${update.label} | Updates | empluzzed`, description: update.description };
+  return { title: `${update.label} | Updates | empluzzed`, description: update.description, alternates: { canonical: `/updates/${update.date}` } };
 }
 
 export default async function MonthlyUpdatePage({ params }: { params: Promise<{ month: string }> }) {

@@ -1,18 +1,7 @@
-import { Suspense } from "react";
-import { JobBoard } from "../JobBoard";
-import { PageTransition } from "../PageTransition";
-import { SiteFooter } from "../SiteFooter";
+import { BoardPage, boardMetadata } from "../job-board/BoardPage";
+
+export const metadata = boardMetadata("fulltime");
 
 export default function JobsPage() {
-  return <PageTransition>
-    <main className="board-page">
-      <section className="board-shell">
-        <div className="board-intro">
-          <div><p className="eyebrow">Job board</p><h1>Early Career Jobs</h1><p>No sign-up. No BS. Here are the jobs, with hourly refreshes.</p></div>
-        </div>
-        <Suspense fallback={<p className="state-card">Loading jobs...</p>}><JobBoard type="fulltime" /></Suspense>
-      </section>
-      <SiteFooter />
-    </main>
-  </PageTransition>;
+  return <BoardPage type="fulltime" />;
 }

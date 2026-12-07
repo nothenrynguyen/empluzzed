@@ -2,6 +2,8 @@
 
 December 7 U2 done: PR 25 merged; the 4:20 am PST refresh (`2a3f421`) gives 98 of 103 current Dreamwork jobs a direct employer Apply link.
 
+December 7 weekly review and G1 step 1 on branch `claude/project-thread-t8730j`; not yet hosted. Week to 8:21 am PST: current jobs 6,043 to 7,130 (Workday feed fallback about +280, C10 about +530), but net growth stalled (December 6 net +10, 78 verified additions). Visitors 117 to 191 week over week; search visits 0. G1 promoted to Now: the site now ships `sitemap.xml`, `robots.txt`, canonical links and live-count descriptions, and the job pages render the 60 newest jobs in their HTML. All 320 tests, types, lint and export build pass. Next: owner verifies the domain in Google Search Console and submits the sitemap; track search-referred visits weekly.
+
 December 7 C1 hosted-verified: run 47770655862 (11:17 pm PST December 6) updated `data/coverage-daily.json` in `f24d91b` (December 6 now 24 runs, net +10). C4 step 2 merged in PR #22; read the unsupported hiring-system split from the next few refresh reports.
 
 December 7 C4 step 2 on branch `claude/project-thread-s0kpiu`; not yet hosted. Of 3,635 Dreamwork and Vansh rows held on employer identity, 3,359 already resolve to hiring systems other than Greenhouse, Lever or Ashby, and were re-fetched daily. They now wait 14 days between checks, and the refresh report counts where they lead by hiring system. All 315 tests, types and lint pass. Next: read the system split after a few hosted runs and propose support for the largest one. C1 (PR #21) merged; confirm the first hosted refresh appends to `data/coverage-daily.json`.
