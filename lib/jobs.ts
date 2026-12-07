@@ -18,6 +18,8 @@ export type PublicJob = {
   firstPublishedAt?: string;
   postedAtSource: PostedAtSource;
   applyUrl: string;
+  /** Employer link for the Apply button when applyUrl is an aggregator page (Dreamwork) that names one. */
+  directApplyUrl?: string;
   linkedInUrl: string | null;
   category: string;
   roleTags?: import("./role-areas").RoleTag[];
@@ -46,4 +48,9 @@ export function daysAgo(postedAt: string, now = new Date()): number {
   const timestamp = new Date(postedAt).getTime();
   if (!Number.isFinite(timestamp)) return 0;
   return Math.max(0, Math.floor((now.getTime() - timestamp) / 86_400_000));
+}
+
+/** Where the Apply button should send someone: the employer link when we know it, else the listing URL. */
+export function applyHref(job: Pick<PublicJob, "applyUrl" | "directApplyUrl">): string {
+  return job.directApplyUrl ?? job.applyUrl;
 }

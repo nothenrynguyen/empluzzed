@@ -7,8 +7,21 @@ import {load} from "../html";
 import {classifyListingResponse} from "../listing-health";
 import {normalizeCompanyName} from "../company-quality";
 
-/** `unsupported` keeps only the hostname of a destination we found but cannot use (not Greenhouse, Lever or Ashby). */
-export type RedirectState=Record<string,{checkedAt:string;target:string|null;unsupported?:string}>;
+/** `unsupported` keeps only the hostname of a destination we found but cannot use (not Greenhouse, Lever or Ashby).
+ * `original` keeps a Dreamwork page's own "View original posting" link so its Apply button can skip Dreamwork. */
+export type RedirectState=Record<string,{checkedAt:string;target:string|null;unsupported?:string;original?:string}>;
+/** Already-published Dreamwork pages checked per run for their original posting link (separate from the discovery budget). */
+export const PUBLISHED_DREAMWORK_BUDGET=60;
+const ORIGINAL_LINK_MAX_AGE_DAYS=30;
+const isDreamworkPage=(value:string)=>{try{return new URL(value).hostname==='www.dreamworkhq.com';}catch{return false;}};
+
+/** A safe employer destination for a Dreamwork original-posting link: https, no credentials or port, not Dreamwork itself. */
+export function originalDestination(value:string|null,base='https://www.dreamworkhq.com/'):string|null {
+  if(!value)return null;
+  try {const u=new URL(value,base);const host=u.hostname.toLowerCase();
+    if(u.protocol!=='https:'||u.username||u.password||u.port||!host.includes('.')||host==='dreamworkhq.com'||host.endsWith('.dreamworkhq.com'))return null;
+    u.hash='';return u.toString();}catch{return null;}
+}
 const DAY=86400_000;
 /** A link that leads to an unsupported hiring system rarely changes; recheck it every two weeks, not daily (ROADMAP C4). */
 export const UNSUPPORTED_RECHECK_DAYS=14;
@@ -66,32 +79,43 @@ export function originalPostingLink(html:string):string|null {
 export async function resolveSourceRedirects(rows:CandidateJob[],saved:RedirectState,allowed:Set<string>,
   now=new Date(),fetcher:typeof fetch=fetch,holds=new Set<string>(),published=new Set<string>(),budget=DEFAULT_SOURCE_REDIRECT_BUDGET,dreamwork=new Set<string>(),
   reviewed=new Set<string>()) {
-  const state=structuredClone(saved),unique=new Map<string,CandidateJob>();
-  for(const row of rows){const k=key(row,allowed,dreamwork);if(k&&!published.has(jobIdentity(row.applyUrl)??'')&&!holds.has(sourceReviewHoldIdentity(row.applyUrl)??''))unique.set(k,row);}
+  const state=structuredClone(saved),unique=new Map<string,CandidateJob>(),publishedPages=new Map<string,CandidateJob>();
+  for(const row of rows){const k=key(row,allowed,dreamwork);if(!k||holds.has(sourceReviewHoldIdentity(row.applyUrl)??''))continue;
+    if(!published.has(jobIdentity(row.applyUrl)??''))unique.set(k,row);else if(isDreamworkPage(k))publishedPages.set(k,row);}
   const age=(k:string)=>{const t=Date.parse(state[k]?.checkedAt??'');return Number.isFinite(t)&&t<=now.getTime()?now.getTime()-t:Infinity;};
-  for(const k of Object.keys(state))if(!unique.has(k)&&age(k)>90*DAY)delete state[k];
+  for(const k of Object.keys(state))if(!unique.has(k)&&!publishedPages.has(k)&&age(k)>90*DAY)delete state[k];
   // Rows for employers with a reviewed direct board go first: a resolved target there can be
   // verified against that board in the same run. Oldest-first order is kept within each group.
   const preferred=(row:CandidateJob)=>reviewed.has(normalizeCompanyName(row.company??''))?0:1;
   const waiting=[...unique].filter(([k])=>age(k)>=(state[k]?.target?7*DAY:state[k]?.unsupported?UNSUPPORTED_RECHECK_DAYS*DAY:DAY))
     .sort(([a,ra],[b,rb])=>preferred(ra)-preferred(rb)||age(b)-age(a)||a.localeCompare(b));
   const short=waiting.filter(([k])=>new URL(k).hostname==='go.vansh.nyc');
-  const pages=waiting.filter(([k])=>new URL(k).hostname==='www.dreamworkhq.com');
+  const pages=waiting.filter(([k])=>isDreamworkPage(k));
   const due:typeof waiting=[];
   for(let i=0;due.length<budget&&(i<short.length||i<pages.length);i++)for(const item of [short[i],pages[i]])if(item&&due.length<budget)due.push(item);
+  // Published Dreamwork rows keep Dreamwork as their evidence; we only look up the employer link their page names,
+  // so the Apply button can go straight there. Rechecked weekly once found.
+  const publishedDue=[...publishedPages].filter(([k])=>age(k)>=(state[k]?.original?7*DAY:DAY))
+    .sort(([a],[b])=>age(b)-age(a)||a.localeCompare(b)).slice(0,PUBLISHED_DREAMWORK_BUDGET);
   let requests=0,throttled=false,resolved=0;
-  await inBatches(due,2,async([k,row])=>{
+  await inBatches([...due.map(item=>[...item,false] as const),...publishedDue.map(item=>[...item,true] as const)],2,async([k,row,isPublished])=>{
     if(throttled)return;
-    requests++;state[k]={checkedAt:now.toISOString(),target:null};
+    requests++;const previous=state[k];
+    state[k]={checkedAt:now.toISOString(),target:isPublished?previous?.target??null:null,...(isPublished&&previous?.unsupported?{unsupported:previous.unsupported}:{})};
+    const keepOriginal=()=>{if(previous?.original)state[k].original=previous.original;};
     try {const r=await fetcher(k,{redirect:'manual',signal:AbortSignal.timeout(10000)});
-      if(r.status===429){throttled=true;return;}
-      const location=new URL(k).hostname==='www.dreamworkhq.com'&&r.ok?originalPostingLink(await r.text()):
+      if(r.status===429){throttled=true;keepOriginal();return;}
+      const page=isDreamworkPage(k);
+      if(page&&!r.ok){keepOriginal();return;}
+      const location=page?originalPostingLink(await r.text()):
         [301,302,303,307,308].includes(r.status)?r.headers.get('location'):null;
       if(!location)return;
+      if(page){const original=originalDestination(location,k);if(original)state[k].original=original;}
+      if(isPublished)return;
       const target=direct(location,row.company,row.source);
       if(target&&!holds.has(sourceReviewHoldIdentity(target)??'')){state[k].target=target;resolved++;}
       else if(!target){const family=destinationFamily(location);if(family)state[k].unsupported=family;}
-    }catch{/* Failed resolution is not closure and clears an old mapping. */}
+    }catch{keepOriginal();/* A failed request is not closure: a Dreamwork original link survives it, other mappings clear. */}
   });
   const targets=new Map<string,string>();
   for(const [k,row]of unique){const target=state[k]?.target;if(target&&age(k)<30*DAY&&direct(target,row.company,row.source)
@@ -103,7 +127,11 @@ export async function resolveSourceRedirects(rows:CandidateJob[],saved:RedirectS
   const unsupportedCounts=new Map<string,number>();
   for(const k of unique.keys()){const family=state[k]?.unsupported;if(family&&!targets.has(k))unsupportedCounts.set(family,(unsupportedCounts.get(family)??0)+1);}
   const unsupported=[...unsupportedCounts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,15).map(([host,rows])=>({host,rows}));
-  return {state,requests,targets,discovered,reused:[...targets.keys()].filter(k=>!checked.has(k)).length,
+  // Employer links named by current Dreamwork pages, keyed by the page URL, for the Apply button.
+  const originals=new Map<string,string>();
+  for(const k of [...unique.keys(),...publishedPages.keys()]){const original=state[k]?.original;
+    if(original&&isDreamworkPage(k)&&age(k)<ORIGINAL_LINK_MAX_AGE_DAYS*DAY)originals.set(k,original);}
+  return {state,requests,targets,discovered,originals,publishedChecked:publishedDue.length,reused:[...targets.keys()].filter(k=>!checked.has(k)).length,
     budget,resolved,prioritized,throttled,unsupported,unsupportedRows:[...unsupportedCounts.values()].reduce((a,b)=>a+b,0)};
 }
 
@@ -117,4 +145,11 @@ export function applyVerifiedRedirects(rows:CandidateJob[],targets:Map<string,st
     enriched.add(jobIdentity(posting.applyUrl)!);return {...row,...posting,source:row.source};
   });
   return {candidates,enriched:enriched.size};
+}
+
+/** Point Apply at the employer link a Dreamwork page names. `applyUrl` stays the Dreamwork page: it is the listing's identity and evidence. */
+export function withDirectApplyLinks<T extends {applyUrl:string;directApplyUrl?:string}>(jobs:T[],originals:Map<string,string>):T[] {
+  return jobs.map(job=>{const {directApplyUrl:_old,...rest}=job;void _old;
+    const original=isDreamworkPage(job.applyUrl)?originals.get(canonicalizeUrl(job.applyUrl)??''):undefined;
+    return (original?{...rest,directApplyUrl:original}:rest) as T;});
 }

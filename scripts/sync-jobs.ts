@@ -24,6 +24,7 @@ import { inBatches } from "../lib/ingestion/concurrency";
 import { scopedListingIsLive, selectBalancedScopedChecks, type ScopedListingCache } from "../lib/ingestion/scoped-listing-cache";
 import { boardRecoveryPolicy, preserveLastKnownGoodJobs } from "../lib/ingestion/last-known-good";
 import { loadCandidates } from "../lib/ingestion/load-candidates";
+import { withDirectApplyLinks } from "../lib/ingestion/source-redirects";
 import { sourceReviewHoldIdentity } from "../lib/ingestion/source-review-holds";
 import { buildSourceVerificationTargets, createSourceListingVerifier, sourceVerificationKey, sourceListingIsAllowed, type SourceVerificationTargets } from "../lib/ingestion/source-verification";
 import { buildRefreshReport } from "../lib/ingestion/refresh-report";
@@ -99,6 +100,7 @@ async function main() {
     workdaySchedule,
     workdayPaused = false,
     retiredBoardIds = [],
+    directApplyLinks = new Map<string, string>(),
   } = await loadCandidates(root, activeSources, previousJobs);
   for(const observation of reviewedCareerObservations) {
     const id=jobIdentity(observation.url);
@@ -520,6 +522,9 @@ async function main() {
   const datedPublication=planPublicationDates(jobs,awaitingVerification,previous?.jobs??[],publicationDates,snapshot.generatedAt,publicationAliases);
   jobs=datedPublication.jobs;
   awaitingVerification=datedPublication.held;
+  // Dreamwork listings keep their page as identity and evidence; Apply goes to the employer link the page names.
+  jobs=withDirectApplyLinks(jobs,directApplyLinks);
+  awaitingVerification=withDirectApplyLinks(awaitingVerification,directApplyLinks);
   snapshot.jobs = jobs;
   changeInput.current = jobs;
   proposedChanges = buildListingChanges(changeInput);
