@@ -68,16 +68,19 @@ test("queued and running refreshes suppress duplicate dispatches", async () => {
   }
 });
 
-test("a run stuck in the queue is cancelled instead of blocking every hour", async () => {
+test("a lost run stuck as active is cancelled if possible and never blocks the hour", async () => {
   const stuck = { id: 42, status: "queued", display_title: "Sync verified jobs", created_at: "2026-10-26T11:17:00Z" };
   const f = schedulerFixture({ runs: [stuck] });
   const result = await checkRefresh(env, now, f.fetcher);
-  assert.equal(result.status, "cancelled-stuck");
-  assert.equal(f.calls.at(-1)?.url, "https://api.github.com/repos/nothenrynguyen/empluzzed/actions/runs/42/cancel");
-  assert.equal(f.calls.at(-1)?.init?.method, "POST");
-  assert.ok(!f.calls.some((call) => call.url.endsWith("/dispatches")));
-  const running = schedulerFixture({ runs: [{ ...stuck, status: "in_progress" }] });
-  assert.equal((await checkRefresh(env, now, running.fetcher)).status, "running");
+  assert.equal(result.status, "dispatched");
+  const cancel = f.calls.find((call) => call.url.endsWith("/actions/runs/42/cancel"));
+  assert.equal(cancel?.init?.method, "POST");
+  assert.ok(f.calls.at(-1)?.url.endsWith("/dispatches"));
+  // GitHub answered 409 for the real lost run; that must not stop the dispatch.
+  const refused = schedulerFixture({ runs: [stuck], failure: "/cancel" });
+  assert.equal((await checkRefresh(env, now, refused.fetcher)).status, "dispatched");
+  const fresh = schedulerFixture({ runs: [stuck, { ...stuck, id: 43, created_at: slot }] });
+  assert.equal((await checkRefresh(env, now, fresh.fetcher)).status, "running");
 });
 
 test("failure allows one retry per slot, then stops", async () => {
