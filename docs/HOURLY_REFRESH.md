@@ -13,6 +13,10 @@ repository. Cloudflare supplies the primary clock, not job collection or storage
   dispatches for the same hourly slot, providing one retry.
 - A queued/running workflow suppresses another dispatch. Existing workflow
   concurrency serializes source-maintenance and job-refresh writes.
+- A run still `queued` 45 minutes after creation is treated as stuck: the Worker
+  cancels it and dispatches on its next check. On December 7, 2026 one run sat
+  queued without a job from 11:17 am to past 4 pm PST and blocked every hourly
+  refresh until it was cleared.
 - `refresh_slot` identifies the target UTC hour in the workflow's run name.
   Checkout uses the current `main` when the job starts. A freshness guard then
   skips a queued duplicate whose target snapshot has already been generated.

@@ -7,7 +7,7 @@ import type { JobsSnapshot } from "../lib/jobs";
 const now = Date.parse("2026-10-26T12:37:00Z");
 const slot = "2026-10-26T12:17:00.000Z";
 const env = { SCHEDULER_ENABLED: "true", GITHUB_ACTIONS_TOKEN: "test-only-credential" };
-type Run = { status: string; display_title: string; created_at: string };
+type Run = { id?: number; status: string; display_title: string; created_at: string };
 function schedulerFixture({ repositoryAt = "2026-10-26T11:20:00Z", publishedAt = repositoryAt,
   runs = [], failure = "" }: { repositoryAt?: string; publishedAt?: string; runs?: Run[]; failure?: string } = {}) {
   const calls: { url: string; init?: RequestInit }[] = [];
@@ -18,7 +18,7 @@ function schedulerFixture({ repositoryAt = "2026-10-26T11:20:00Z", publishedAt =
     if (url.includes("raw.githubusercontent.com")) return Response.json({ generatedAt: repositoryAt });
     if (url.includes("empluzzed.fyi")) return Response.json({ generatedAt: publishedAt });
     if (url.includes("/runs?")) return Response.json({ workflow_runs: runs });
-    assert.ok(url.endsWith("/dispatches"));
+    assert.ok(url.endsWith("/dispatches") || /\/actions\/runs\/\d+\/cancel$/.test(url));
     return new Response(null, { status: 204 });
   };
   return { calls, fetcher };
@@ -66,6 +66,18 @@ test("queued and running refreshes suppress duplicate dispatches", async () => {
     assert.equal((await checkRefresh(env, now, f.fetcher)).status, "running");
     assert.equal(f.calls.length, 2);
   }
+});
+
+test("a run stuck in the queue is cancelled instead of blocking every hour", async () => {
+  const stuck = { id: 42, status: "queued", display_title: "Sync verified jobs", created_at: "2026-10-26T11:17:00Z" };
+  const f = schedulerFixture({ runs: [stuck] });
+  const result = await checkRefresh(env, now, f.fetcher);
+  assert.equal(result.status, "cancelled-stuck");
+  assert.equal(f.calls.at(-1)?.url, "https://api.github.com/repos/nothenrynguyen/empluzzed/actions/runs/42/cancel");
+  assert.equal(f.calls.at(-1)?.init?.method, "POST");
+  assert.ok(!f.calls.some((call) => call.url.endsWith("/dispatches")));
+  const running = schedulerFixture({ runs: [{ ...stuck, status: "in_progress" }] });
+  assert.equal((await checkRefresh(env, now, running.fetcher)).status, "running");
 });
 
 test("failure allows one retry per slot, then stops", async () => {

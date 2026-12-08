@@ -1,7 +1,7 @@
 // This Worker only triggers the existing public-repository workflow. It never
 // collects jobs, accepts public requests, or stores visitor information.
 export type RefreshEnv = { GITHUB_ACTIONS_TOKEN?: string; SCHEDULER_ENABLED: string };
-type WorkflowRun = { status: string; display_title: string; created_at: string };
+type WorkflowRun = { id?: number; status: string; display_title: string; created_at: string };
 type Fetcher = typeof fetch;
 
 const HOUR = 3_600_000;
@@ -11,6 +11,10 @@ const API = `https://api.github.com/repos/${REPO}/actions/workflows/sync-jobs.ym
 const SITE_SUMMARY = "https://empluzzed.fyi/summary.json";
 const REPO_SUMMARY = `https://raw.githubusercontent.com/${REPO}/main/public/summary.json`;
 const ACTIVE = new Set(["queued", "in_progress", "waiting", "pending", "requested"]);
+// A healthy run leaves "queued" within minutes. One that never starts holds the
+// workflow's concurrency group and would otherwise block every later hour.
+const STUCK_QUEUE = 45 * 60_000;
+const RUNS = `https://api.github.com/repos/${REPO}/actions/runs`;
 
 export function refreshSlot(now: number): string {
   return new Date(Math.floor((now - OFFSET) / HOUR) * HOUR + OFFSET).toISOString();
@@ -59,6 +63,12 @@ export async function checkRefresh(env: RefreshEnv, now = Date.now(), fetcher: F
   const response = await request(fetcher, `${API}/runs?branch=main&per_page=50`, { headers });
   const data = await response.json() as { workflow_runs?: WorkflowRun[] };
   if (!Array.isArray(data.workflow_runs)) throw new Error("Invalid workflow history");
+  const stuck = data.workflow_runs.filter((run) => run.status === "queued"
+    && Number.isSafeInteger(run.id) && now - Date.parse(run.created_at) > STUCK_QUEUE);
+  for (const run of stuck) {
+    await request(fetcher, `${RUNS}/${run.id}/cancel`, { method: "POST", headers });
+  }
+  if (stuck.length) return { status: "cancelled-stuck", slot, cancelled: stuck.length };
   if (data.workflow_runs.some((run) => ACTIVE.has(run.status))) return { status: "running", slot };
   const attempts = data.workflow_runs.filter((run) => run.display_title === title).length;
   // Three checks each hour allow one initial attempt and at most one retry.
