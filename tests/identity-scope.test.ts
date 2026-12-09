@@ -8,10 +8,6 @@ import { preserveWorkdayJobIds, collectJobIdAliases, releaseConflictingAliasClai
 import { buildListingChanges } from "../lib/ingestion/listing-changes";
 import { assessCoverage } from "../lib/ingestion/coverage-guard";
 import { registerJobIdAliases, canonicalJobId, jobIdAliasesVersion, resolveSnapshotJobIds } from "../lib/job-id-aliases";
-import { parseSavedJobIds, toggleSavedJobId } from "../lib/saved-jobs";
-import { parseApplicationStatuses } from "../lib/application-status";
-import { parseSavedJobDetails, missingSavedDetails } from "../lib/saved-job-details";
-import { parseApplications, markSavedJobApplied } from "../lib/applications";
 import { opportunityIdentity } from "../lib/source-normalization";
 import { preserveLastKnownGoodJobs } from "../lib/ingestion/last-known-good";
 
@@ -99,30 +95,18 @@ test("alias URL changes do not become lost opportunities or trip coverage guards
   assert.equal(closed.removedCount, 1); assert.equal(closed.counts.closed, 1);
 });
 
-test("saved aliases retain status, details and tracker notes without requiring storage writes", () => {
-  // The static compatibility map covers a hard reload/direct tracker visit,
-  // before any board snapshot registers its runtime aliases.
+test("job ID aliases resolve old published IDs without storage writes", () => {
+  // The static compatibility map covers a hard reload before any board snapshot registers runtime aliases.
   const oldPublishedId = "497acd3e95f7a3331ad560b4";
   const [published] = preserveWorkdayJobIds([job("unused", url(undefined, "northrop_grumman_external_site"))], []);
-  assert.deepEqual(parseSavedJobIds(JSON.stringify([oldPublishedId])), [published.id]);
+  assert.equal(canonicalJobId(oldPublishedId), published.id);
   assert.equal(resolveSnapshotJobIds([job(oldPublishedId)])[0].id, published.id);
   const current = { ...job("alias-current"), previousIds: ["alias-old"] };
-  const rawSave = '["alias-old"]';
   assert.equal(registerJobIdAliases([current]), true);
   const version = jobIdAliasesVersion();
   assert.equal(registerJobIdAliases([current]), false); assert.equal(jobIdAliasesVersion(), version);
-  const ids = parseSavedJobIds(rawSave);
-  assert.deepEqual(ids, [current.id]); assert.equal(rawSave, '["alias-old"]');
+  assert.equal(canonicalJobId("alias-old"), current.id);
   assert.equal(resolveSnapshotJobIds([job("alias-old"), current]).length, 1);
-  assert.deepEqual(toggleSavedJobId(ids, current.id), []);
-  assert.deepEqual(parseApplicationStatuses('{"alias-old":"Applied"}'), { "alias-current": "Applied" });
-  assert.deepEqual(parseApplicationStatuses('{"alias-current":"Interviewing","alias-old":"Applied"}'), { "alias-current": "Interviewing" });
-  const details = parseSavedJobDetails(JSON.stringify([{id: "alias-old", title: "Prior title", company: "Employer", collection: "fulltime"}]));
-  assert.equal(missingSavedDetails(details, new Set(ids), [current], "fulltime").length, 0);
-  const records = parseApplications(JSON.stringify([{id: "record-untouched", jobId: "alias-old", origin: "app-expo", company: "Employer", title: "Prior title", location: "Austin", url: url(), status: "Applied", appliedOn: "2026-10-29", notes: "Keep my notes"}]));
-  assert.equal(records[0].jobId, current.id); assert.equal(records[0].id, "record-untouched");
-  assert.equal(records[0].notes, "Keep my notes"); assert.equal(records[0].appliedOn, "2026-10-29");
-  assert.equal(markSavedJobApplied(records, current).length, 1);
   registerJobIdAliases([{...job("collision-a"), previousIds: ["ambiguous-old"]}, {...job("collision-b"), previousIds: ["ambiguous-old"]}]);
   assert.equal(canonicalJobId("ambiguous-old"), "ambiguous-old");
 });
@@ -150,8 +134,8 @@ test("SmartRecruiters exact native identities preserve published IDs, dates and 
   assert.equal(preserveSmartRecruitersJobIds([job("unpublished-return", slug)], [], aliases)[0].id, current.id);
   assert.deepEqual(preserveSmartRecruitersJobIds([job("unpublished-return", slug)], [], aliases)[0].previousIds?.sort(), current.previousIds?.sort());
   registerJobIdAliases([current]);
-  assert.deepEqual(parseSavedJobIds('["smart-old-a","smart-old-b"]'), [current.id]);
-  assert.deepEqual(parseApplicationStatuses('{"smart-old-a":"Applied"}'), {[current.id]:"Applied"});
+  assert.equal(canonicalJobId("smart-old-a"), current.id);
+  assert.equal(canonicalJobId("smart-old-b"), current.id);
   const planned = planPublicationDates([current], [], previous, emptyPublicationDates(), "2026-11-25T00:00:00Z", aliases);
   assert.equal(Date.parse(planned.jobs[0].firstPublishedAt!), Date.parse(previous[0].firstPublishedAt));
   const candidate = {...job("candidate", bare), source:"Test", rawText:"Software internship"};

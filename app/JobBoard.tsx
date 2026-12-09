@@ -2,22 +2,16 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { countSavedJobs, filterJobs, getAvailableMetroOptions, getJobTerms } from "@/lib/job-board";
+import { filterJobs, getAvailableMetroOptions, getJobTerms } from "@/lib/job-board";
 import { formatSnapshotAge } from "@/lib/job-locations";
 import type { JobsSnapshot } from "@/lib/jobs";
 import { getJobRoleTags, getRoleSelection, getRoleTagsForFamily } from "@/lib/role-areas";
 import { JobFilters, RoleTabs } from "./job-board/JobFilters";
 import { JobResults } from "./job-board/JobResults";
 import { getPaginationState, LAYOUT_TRANSITION_MS, PAGE_SIZE, type ViewMode } from "./job-board/job-board-utils";
-import { useSavedJobs } from "./useSavedJobs";
 import { useHiddenCompanies } from "./useHiddenCompanies";
 import { companyPreferenceKey } from "@/lib/hidden-companies";
 import { HiddenCompanies } from "./job-board/HiddenCompanies";
-import { useSavedJobDetails } from "./useSavedJobDetails";
-import { missingSavedDetails } from "@/lib/saved-job-details";
-import { UnavailableSavedJobs } from "./job-board/UnavailableSavedJobs";
-import { useApplicationStatuses } from "./useApplicationStatuses";
-import { APPLICATION_STATUSES, isApplicationStatus, matchesApplicationStatus, type ApplicationStatus } from "@/lib/application-status";
 import { useBoardActivity } from "./ActivityTracking";
 import { createSnapshotPoller, SNAPSHOT_POLL_MS } from "@/lib/snapshot-polling";
 import { cachedSnapshot, pendingSnapshot, prefetchWhenIdle, rememberSnapshot } from "@/lib/snapshot-cache";
@@ -73,9 +67,6 @@ export function JobBoard({ type, loading }: JobBoardProps) {
   const [shownType, setShownType] = useState(type);
   const [query, setQuery] = useState("");
   const {regions,metros,modes,terms:selectedTerms,companyTiers,dateWindow}=preferences;
-  const [savedOnly, setSavedOnly] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<ApplicationStatus | "All">("All");
-  const { statuses } = useApplicationStatuses();
   const { companies: hiddenCompanies, update: updateHiddenCompany, storageError: hiddenError } = useHiddenCompanies();
   const hiddenKeys = useMemo(() => new Set(hiddenCompanies.map((company) => company.key)), [hiddenCompanies]);
   const [hiddenCompaniesOpen, setHiddenCompaniesOpen] = useState(false);
@@ -92,7 +83,6 @@ export function JobBoard({ type, loading }: JobBoardProps) {
     setPage(0);
     setExpandedJobId(null);
   }
-  const { ids: savedJobIds, toggle: toggleSavedJob, storageError } = useSavedJobs();
 
   useEffect(() => {
     let poller: ReturnType<typeof createSnapshotPoller> | null = null;
@@ -140,12 +130,7 @@ export function JobBoard({ type, loading }: JobBoardProps) {
     return () => window.clearTimeout(timer);
   }, [exitingView, reducedMotion]);
 
-  const currentJobs = snapshot?.jobs ?? EMPTY_JOBS;
-  const awaitingJobs = snapshot?.awaitingVerification ?? EMPTY_JOBS;
-  const allJobs = useMemo(() => [...currentJobs, ...awaitingJobs], [currentJobs, awaitingJobs]);
-  const sourceJobs = savedOnly ? allJobs : currentJobs;
-  const { details: savedDetails, storageError: detailsError } = useSavedJobDetails(savedJobIds, allJobs, type, snapshot !== null);
-  const unavailableSaved = missingSavedDetails(savedDetails, savedJobIds, allJobs, type);
+  const sourceJobs = snapshot?.jobs ?? EMPTY_JOBS;
   const roleSpecialties = useMemo(() => {
     const availableTags = new Set(sourceJobs.flatMap((job) => getJobRoleTags(job)));
     return getRoleTagsForFamily(roleSelection.family).filter((specialty) => roleSelection.family === "product" || roleSelection.family === "design" || availableTags.has(specialty.value));
@@ -165,18 +150,16 @@ export function JobBoard({ type, loading }: JobBoardProps) {
       modes,
       terms: selectedTerms,
       companyTiers: roleSelection.family === "engineering" ? [] : companyTiers,
-      savedOnly,
-      savedJobIds,
       dateWindow,
       now,
-    }).filter((job) => savedOnly ? matchesApplicationStatus(job.id, statuses, statusFilter) : !hiddenKeys.has(companyPreferenceKey(job.company))),
-    [sourceJobs, type, roleSelection, query, regions, metros, modes, selectedTerms, companyTiers, savedOnly, savedJobIds, statuses, statusFilter, hiddenKeys,dateWindow,now],
+    }).filter((job) => !hiddenKeys.has(companyPreferenceKey(job.company))),
+    [sourceJobs, type, roleSelection, query, regions, metros, modes, selectedTerms, companyTiers, hiddenKeys,dateWindow,now],
   );
 
   useBoardActivity(snapshot !== null, jobs.length, {
     search: query, region: regions.join(","), metro: metros.join(","), workplace: modes.join(","),
     term: selectedTerms.join(","), company_tier: companyTiers.join(","), role: `${roleSelection.family}:${roleSelection.specialty ?? ""}`,
-    saved: String(savedOnly), status: statusFilter,
+    saved: "false", status: "All",
   });
 
   if (error) return <><BoardStatus error message="The latest job snapshot could not be loaded. Please try again shortly." /><p className="state-card">The latest job snapshot could not be loaded. Please try again shortly.</p></>;
@@ -184,10 +167,7 @@ export function JobBoard({ type, loading }: JobBoardProps) {
 
   const { pageCount, safePage, startIndex, endIndex } = getPaginationState(jobs.length, page);
   const visibleJobs = jobs.slice(startIndex, endIndex);
-  const savedInCollectionCount = countSavedJobs(allJobs, type, savedJobIds);
-  const emptyMessage = savedOnly
-    ? "No saved jobs match these filters."
-    : query.trim().toLowerCase() === "henwoo"
+  const emptyMessage = query.trim().toLowerCase() === "henwoo"
       ? "lmaoo imagine if this actually returned smth"
       : "No jobs match these filters.";
 
@@ -203,30 +183,14 @@ export function JobBoard({ type, loading }: JobBoardProps) {
     <>
       <BoardStatus message={`${jobs.length} matching ${jobs.length === 1 ? "role" : "roles"}.${jobs.length > 0 ? ` Page ${safePage + 1} of ${pageCount}.` : ""}`} />
       <BoardFreshnessControls value={dateWindow} onChange={value=>{remember({dateWindow:value});resetPage();}}
-        storageError={preferenceError} onReset={()=>{resetPreferences();setQuery('');setStatusFilter('All');resetPage();router.replace(`${type==='internships'?'/internships':'/jobs'}?role=all`,{scroll:false});}} />
+        storageError={preferenceError} onReset={()=>{resetPreferences();setQuery('');resetPage();router.replace(`${type==='internships'?'/internships':'/jobs'}?role=all`,{scroll:false});}} />
       <div className="role-toolbar">
         <RoleTabs selection={roleSelection} type={type} onNavigate={resetPage} />
-        <button
-          className={`saved-filter category-saved ${savedOnly ? "active" : ""}`}
-          type="button"
-          onClick={() => { setSavedOnly((current) => !current); resetPage(); }}
-          aria-pressed={savedOnly}
-          title="Saved in this browser"
-        >
-          <span aria-hidden="true">★</span> Saved {savedInCollectionCount + unavailableSaved.length}
-        </button>
       </div>
       {hiddenCompanies.length || hiddenCompaniesOpen ? <div className="hidden-companies-toolbar"><button className="hidden-companies-toggle" type="button" aria-expanded={hiddenCompaniesOpen} aria-controls="hidden-companies-panel" title="Companies hidden in this browser" onClick={() => setHiddenCompaniesOpen((open) => !open)}>{hiddenCompaniesOpen ? "Hide company list" : "Show hidden companies"} ({hiddenCompanies.length})</button></div> : null}
       {hiddenCompaniesOpen ? <HiddenCompanies companies={hiddenCompanies} onRestore={(name) => { if (updateHiddenCompany(name, false)) { setLastHidden(null); resetPage(); } }} /> : null}
       {lastHidden && hiddenKeys.has(companyPreferenceKey(lastHidden)) ? <div className="hidden-company-notice" role="status">{lastHidden} hidden from your feed. <button type="button" onClick={() => { if (updateHiddenCompany(lastHidden, false)) { setLastHidden(null); resetPage(); } }}>Undo</button></div> : null}
       {hiddenError ? <p role="alert" className="state-card">Could not save your hidden-company preference. Check that browser storage is available and try again.</p> : null}
-      {storageError ? <p role="alert" className="state-card">Could not save your change. Check that browser storage is available.</p> : null}
-      {detailsError ? <p role="alert" className="state-card">Your saved IDs are retained, but listing details could not be stored. Missing listings may not remain readable after a refresh.</p> : null}
-      {savedOnly ? <p className="saved-jobs-notice">Saved jobs and application statuses stay in this browser. Set statuses yourself after applying. Opening Apply does not mark a job as applied. Removing a saved job keeps its status if you save it again. Clearing site storage removes both.</p> : null}
-      {savedOnly ? <label className="saved-status-filter">Application status <select value={statusFilter} onChange={(event) => {
-        const value = event.target.value;
-        if (value === "All" || isApplicationStatus(value)) { setStatusFilter(value); resetPage(); }
-      }}><option value="All">All statuses</option>{APPLICATION_STATUSES.map((status) => <option key={status}>{status}</option>)}</select></label> : null}
       <div className="board-stats" title={`Job feed refreshed ${new Date(snapshot.generatedAt).toLocaleString()}. Refreshes run hourly; individual employer verification may be older.`}>
         <span className="live-status"><i />Live</span>
         <span className="refresh-age">&middot; updated {formatSnapshotAge(snapshot.generatedAt, now)}</span>
@@ -261,11 +225,9 @@ export function JobBoard({ type, loading }: JobBoardProps) {
         exitingView={reducedMotion ? null : exitingView}
         jobs={visibleJobs}
         totalJobCount={jobs.length}
-        emptyMessage={!savedOnly && hiddenCompanies.length ? `${emptyMessage} Some companies are hidden. Open Show hidden companies above to restore them.` : emptyMessage}
-        savedJobIds={savedJobIds}
+        emptyMessage={hiddenCompanies.length ? `${emptyMessage} Some companies are hidden. Open Show hidden companies above to restore them.` : emptyMessage}
         expandedJobId={expandedJobId}
-        onToggleSaved={toggleSavedJob}
-        onHideCompany={savedOnly ? undefined : (name) => { if (updateHiddenCompany(name, true)) { setLastHidden(name); resetPage(); } }}
+        onHideCompany={(name) => { if (updateHiddenCompany(name, true)) { setLastHidden(name); resetPage(); } }}
         onToggleExpanded={(jobId) => setExpandedJobId((current) => current === jobId ? null : jobId)}
       />
       {jobs.length > PAGE_SIZE ? (
@@ -276,7 +238,6 @@ export function JobBoard({ type, loading }: JobBoardProps) {
         </nav>
       ) : null}
       </div>
-      {savedOnly ? <UnavailableSavedJobs jobs={unavailableSaved} onRemove={toggleSavedJob} /> : null}
     </>
   );
 }

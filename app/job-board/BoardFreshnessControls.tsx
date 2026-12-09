@@ -8,6 +8,6 @@ export function BoardFreshnessControls({value,onChange,onReset,storageError}:{va
         {windows.map(([key,label])=><button key={key} type="button" aria-pressed={value===key} onClick={()=>onChange(key)}>{label}</button>)}
       </div>
     </div>
-    <div className="remembered-filters">{storageError?<span>Filters work, but could not be remembered.</span>:null}<button type="button" onClick={onReset} title="Filters are remembered in this browser. Reset clears them. Saved jobs, application statuses and hidden companies stay unchanged.">Reset filters</button></div>
+    <div className="remembered-filters">{storageError?<span>Filters work, but could not be remembered.</span>:null}<button type="button" onClick={onReset} title="Filters are remembered in this browser. Reset clears them. Hidden companies stay hidden.">Reset filters</button></div>
   </div>;
 }

@@ -11,7 +11,7 @@ import { partitionSourceReviewHolds } from "../lib/ingestion/source-review-holds
 import { isProcessManufacturingRole } from "../lib/process-manufacturing";
 import { getFreshnessRejection } from "../lib/job-freshness";
 import { buildJobInsightsDay, updateJobInsightsHistory } from "../lib/job-insights";
-import { countSavedJobs, filterJobs, getAvailableMetroOptions, getJobTerms } from "../lib/job-board";
+import { filterJobs, getAvailableMetroOptions, getJobTerms } from "../lib/job-board";
 import { buildJobsSummary } from "../lib/job-summary";
 import { daysAgo } from "../lib/jobs";
 import { canonicalizeUrl, inferTerm, inferWorkMode, jobIdentity, normalizeDisplayText, parsePostedAt } from "../lib/source-normalization";
@@ -27,7 +27,6 @@ import { isDiscoverableYearlyRepository, keryxCollectionSource, refreshGithubSou
 import sourceCatalog from "../data/sources.json";
 import pinnedBoards from "../data/pinned-boards.json";
 import { sourceLicenseReview } from "../lib/source-licenses";
-import { parseSavedJobIds, toggleSavedJobId } from "../lib/saved-jobs";
 import { displayText, getLocationDisplay, getPaginationState } from "../app/job-board/job-board-utils";
 import { createWorkdayBoard, fetchWorkdayBoard, parseWorkdayJob, parseWorkdayPostedAt } from "../lib/workday";
 import { buildRefreshReport } from "../lib/ingestion/refresh-report";
@@ -79,7 +78,6 @@ test("foreign cities cannot inherit a contradictory US suffix or stale snapshot 
   const filters = {
     type: "internships" as const, roleSelection: { family: "software" as const, specialty: null },
     query: "", regions: [], metros: [], modes: [], terms: [], companyTiers: [],
-    savedOnly: false, savedJobIds: new Set<string>(),
   };
   assert.deepEqual(filterJobs([job], filters), []);
   assert.deepEqual(getAvailableMetroOptions([job], "internships", []), []);
@@ -188,14 +186,11 @@ test("job board helpers combine filters and derive available options", () => {
     modes: ["remote"],
     terms: ["Summer 2027"],
     companyTiers: ["faang_plus"],
-    savedOnly: true,
-    savedJobIds: new Set(["saved"]),
   });
 
   assert.deepEqual(filtered.map((job) => job.id), ["saved"]);
   assert.deepEqual(getJobTerms(jobs), ["Summer 2027"]);
   assert.deepEqual(getAvailableMetroOptions(jobs, "internships", ["us"]).map(([value]) => value), ["sf-bay-area"]);
-  assert.equal(countSavedJobs(jobs, "internships", new Set(["saved", "fulltime"])), 1);
 });
 
 test("process and manufacturing classification finds relevant early-career roles and rejects lookalikes", () => {
@@ -211,15 +206,6 @@ test("process and manufacturing classification finds relevant early-career roles
   assert.equal(isProcessManufacturingRole({ title: "Site Reliability Engineer I", category: "New grad" }), false);
   assert.equal(isProcessManufacturingRole({ title: "Software Engineering Intern, Fab", category: "Internship" }), false);
   assert.equal(isProcessManufacturingRole({ title: "PhD Intern - Materials Science", category: "Internship" }), false);
-});
-
-test("saved job helpers reject invalid storage and toggle unique IDs", () => {
-  assert.deepEqual(parseSavedJobIds(null), []);
-  assert.deepEqual(parseSavedJobIds("not json"), []);
-  assert.deepEqual(parseSavedJobIds('{"id":"job-1"}'), []);
-  assert.deepEqual(parseSavedJobIds('["job-1",3,"job-1","job-2"]'), ["job-1", "job-2"]);
-  assert.deepEqual(toggleSavedJobId(["job-1"], "job-2"), ["job-1", "job-2"]);
-  assert.deepEqual(toggleSavedJobId(["job-1", "job-2"], "job-1"), ["job-2"]);
 });
 
 test("job board pagination clamps first, last, and empty pages", () => {
