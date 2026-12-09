@@ -20,6 +20,7 @@ import { useApplicationStatuses } from "./useApplicationStatuses";
 import { APPLICATION_STATUSES, isApplicationStatus, matchesApplicationStatus, type ApplicationStatus } from "@/lib/application-status";
 import { useBoardActivity } from "./ActivityTracking";
 import { createSnapshotPoller, SNAPSHOT_POLL_MS } from "@/lib/snapshot-polling";
+import { cachedSnapshot, pendingSnapshot, prefetchWhenIdle, rememberSnapshot } from "@/lib/snapshot-cache";
 import {useBoardPreferences} from "./useBoardPreferences";
 import {BoardFreshnessControls} from "./job-board/BoardFreshnessControls";
 
@@ -61,7 +62,8 @@ export function JobBoard({ type, loading }: JobBoardProps) {
   useEffect(()=>{
     if(explicitRole&&(preferences.role.family!==linkedRole.family||preferences.role.specialty!==linkedRole.specialty))remember({role:linkedRole});
   },[explicitRole,linkedRole,preferences.role,remember]);
-  const [snapshot, setSnapshot] = useState<JobsSnapshot | null>(null);
+  // A board visited earlier in this tab (or prefetched) renders right away; the server and first hydration both start empty.
+  const [snapshot, setSnapshot] = useState<JobsSnapshot | null>(() => cachedSnapshot(type));
   const [error, setError] = useState(false);
   const [query, setQuery] = useState("");
   const {regions,metros,modes,terms:selectedTerms,companyTiers,dateWindow}=preferences;
@@ -81,21 +83,39 @@ export function JobBoard({ type, loading }: JobBoardProps) {
   const { ids: savedJobIds, toggle: toggleSavedJob, storageError } = useSavedJobs();
 
   useEffect(() => {
-    const poller = createSnapshotPoller({
-      type,
-      onSnapshot: (next) => { setSnapshot(next); setError(false); },
-      onInitialError: () => setError(true),
-    });
-    void poller.refresh();
-    const timer = window.setInterval(() => { void poller.refresh(); }, SNAPSHOT_POLL_MS);
-    const onVisible = () => { void poller.refresh(); };
+    let poller: ReturnType<typeof createSnapshotPoller> | null = null;
+    let disposed = false;
+    const start = () => {
+      if (disposed) return;
+      const cached = cachedSnapshot(type);
+      if (cached) setSnapshot(cached);
+      poller = createSnapshotPoller({
+        type,
+        since: cached?.generatedAt,
+        onSnapshot: (next) => { rememberSnapshot(type, next); setSnapshot(next); setError(false); },
+        onInitialError: () => setError(true),
+      });
+      void poller.refresh();
+    };
+    // If a background prefetch of this board is already downloading, reuse it instead of starting a second download.
+    const inflight = pendingSnapshot(type);
+    if (inflight) void inflight.then(start); else start();
+    const timer = window.setInterval(() => { void poller?.refresh(); }, SNAPSHOT_POLL_MS);
+    const onVisible = () => { void poller?.refresh(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      poller.stop();
+      disposed = true;
+      poller?.stop();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [type]);
+
+  const loaded = snapshot !== null;
+  useEffect(() => {
+    if (!loaded) return;
+    return prefetchWhenIdle(type === "internships" ? "fulltime" : "internships");
+  }, [loaded, type]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);

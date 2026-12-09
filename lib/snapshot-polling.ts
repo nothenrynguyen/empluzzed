@@ -9,12 +9,15 @@ type SnapshotPollingOptions = {
   onInitialError: () => void;
   fetcher?: typeof fetch;
   isVisible?: () => boolean;
+  /** generatedAt of a snapshot the board already shows, so the first check only reads the small summary. */
+  since?: string;
 };
 
 export function createSnapshotPoller({ type, onSnapshot, onInitialError, fetcher = fetch,
-  isVisible = () => document.visibilityState === "visible" }: SnapshotPollingOptions) {
+  isVisible = () => document.visibilityState === "visible", since }: SnapshotPollingOptions) {
   const controller = new AbortController();
-  let currentTimestamp = -Infinity;
+  const seeded = Date.parse(since ?? "");
+  let currentTimestamp = Number.isFinite(seeded) ? seeded : -Infinity;
   let busy = false;
   let stopped = false;
 
