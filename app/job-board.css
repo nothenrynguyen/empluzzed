@@ -461,8 +461,13 @@
   .location-popover::after { display:none; }
 }
 
-.static-board h2 { margin:18px 0 10px; color:var(--ink); font-size:16px; }
-.static-board ul { margin:0; padding:0; list-style:none; display:grid; gap:8px; }
-.static-board li { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; }
-.static-board li a { color:var(--accent-bright); font-weight:600; }
-.static-board li span { font-size:14px; }
+/* Loading stand-in: same shapes as the live controls, gently pulsing. */
+.board-skeleton .skeleton-pill,.board-skeleton .skeleton-filters { display:inline-block; border:1px solid var(--line); background:var(--surface); animation:skeleton-pulse 1.4s ease-in-out infinite; }
+.board-skeleton .skeleton-pill { height:36px; border-radius:9px; }
+.board-skeleton .skeleton-date { width:210px; height:40px; border-radius:10px; }
+.board-skeleton-controls .skeleton-row { display:flex; gap:8px; margin:0 0 10px; overflow:hidden; }
+.board-skeleton-controls .skeleton-filters { display:block; height:76px; margin:0; border-radius:14px; }
+.board-skeleton,.static-board { min-width:0; }
+@media (max-width:720px) { .board-skeleton-controls .skeleton-filters { height:96px; } }
+@keyframes skeleton-pulse { 50% { opacity:.55; } }
+@media (prefers-reduced-motion:reduce) { .board-skeleton .skeleton-pill,.board-skeleton .skeleton-filters { animation:none; } }
