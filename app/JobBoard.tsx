@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { countSavedJobs, filterJobs, getAvailableMetroOptions, getJobTerms } from "@/lib/job-board";
 import { formatSnapshotAge } from "@/lib/job-locations";
 import type { JobsSnapshot } from "@/lib/jobs";
@@ -63,8 +63,14 @@ export function JobBoard({ type, loading }: JobBoardProps) {
     if(explicitRole&&(preferences.role.family!==linkedRole.family||preferences.role.specialty!==linkedRole.specialty))remember({role:linkedRole});
   },[explicitRole,linkedRole,preferences.role,remember]);
   // A board visited earlier in this tab (or prefetched) renders right away; the server and first hydration both start empty.
-  const [snapshot, setSnapshot] = useState<JobsSnapshot | null>(() => cachedSnapshot(type));
-  const [error, setError] = useState(false);
+  // The board stays mounted when switching between Internships and Early Career, so loaded data and
+  // errors are tagged with their board. A board already in the tab cache renders in the same frame.
+  const [loadedState, setLoadedState] = useState<{ type: JobBoardProps["type"]; snapshot: JobsSnapshot } | null>(null);
+  const [errorType, setErrorType] = useState<JobBoardProps["type"] | null>(null);
+  const snapshot = loadedState?.type === type ? loadedState.snapshot : cachedSnapshot(type);
+  const error = errorType === type && !snapshot;
+  const setSnapshot = useCallback((next: JobsSnapshot) => setLoadedState({ type, snapshot: next }), [type]);
+  const [shownType, setShownType] = useState(type);
   const [query, setQuery] = useState("");
   const {regions,metros,modes,terms:selectedTerms,companyTiers,dateWindow}=preferences;
   const [savedOnly, setSavedOnly] = useState(false);
@@ -80,6 +86,12 @@ export function JobBoard({ type, loading }: JobBoardProps) {
   const [page, setPage] = useState(0);
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
+  if (shownType !== type) {
+    // Switched boards: keep search and filters, start the new list from its first page.
+    setShownType(type);
+    setPage(0);
+    setExpandedJobId(null);
+  }
   const { ids: savedJobIds, toggle: toggleSavedJob, storageError } = useSavedJobs();
 
   useEffect(() => {
@@ -92,8 +104,8 @@ export function JobBoard({ type, loading }: JobBoardProps) {
       poller = createSnapshotPoller({
         type,
         since: cached?.generatedAt,
-        onSnapshot: (next) => { rememberSnapshot(type, next); setSnapshot(next); setError(false); },
-        onInitialError: () => setError(true),
+        onSnapshot: (next) => { rememberSnapshot(type, next); setSnapshot(next); setErrorType(null); },
+        onInitialError: () => setErrorType(type),
       });
       void poller.refresh();
     };
@@ -109,7 +121,7 @@ export function JobBoard({ type, loading }: JobBoardProps) {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [type]);
+  }, [type, setSnapshot]);
 
   const loaded = snapshot !== null;
   useEffect(() => {
@@ -242,6 +254,7 @@ export function JobBoard({ type, loading }: JobBoardProps) {
         onRoleNavigate={resetPage}
         onViewChange={changeView}
       />
+      <div key={type} className="board-results-swap">
       <JobResults
         addedDates={dateWindow!=='all'}
         activeView={activeView}
@@ -262,6 +275,7 @@ export function JobBoard({ type, loading }: JobBoardProps) {
           <button disabled={safePage + 1 === pageCount} onClick={() => setPage(safePage + 1)}>Next</button>
         </nav>
       ) : null}
+      </div>
       {savedOnly ? <UnavailableSavedJobs jobs={unavailableSaved} onRemove={toggleSavedJob} /> : null}
     </>
   );
