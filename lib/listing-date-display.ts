@@ -12,9 +12,12 @@ export function listingDateDisplay(job:Pick<PublicJob,'postedAt'|'postedAtSource
       : 'Date supplied by the listing source. It may reflect publication or creation.';
   const value=added?job.firstPublishedAt:job.postedAt;
   const timestamp=Date.parse(value??'');
-  const text=Number.isFinite(timestamp)?(added?addedFormatter:postedFormatter).format(timestamp):'Date unavailable';
+  // Date-only sources are stored as midnight UTC, so they stay on their calendar day. Real timestamps are shown
+  // in Pacific time, the same day boundary New today and This week use.
+  const formatter=added||job.postedAtSource!=='date_only'?addedFormatter:postedFormatter;
+  const text=Number.isFinite(timestamp)?formatter.format(timestamp):'Date unavailable';
   const explanation=added
-    ? `Added to Empluzzed in Pacific time. Original posting/source date: ${Number.isFinite(posted)?postedFormatter.format(posted):'unavailable'}. ${sourceExplanation}`
+    ? `Added to Empluzzed in Pacific time. Original posting/source date: ${Number.isFinite(posted)?(job.postedAtSource==='date_only'?postedFormatter:addedFormatter).format(posted):'unavailable'}. ${sourceExplanation}`
     : sourceExplanation;
   return {text,dateTime:Number.isFinite(timestamp)?value:undefined,explanation};
 }

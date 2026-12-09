@@ -12,6 +12,9 @@ test('New views display the Pacific added day while preserving the original date
   assert.match(listingDateDisplay(posting,true).explanation,/Original posting\/source date: Oct 19, 2026/);
   assert.equal(listingDateDisplay(posting).text,'Oct 19, 2026');
   assert.equal(listingDateDisplay({...posting,firstPublishedAt:undefined},true).text,'Date unavailable');
+  // Timestamps use the same Pacific day as New today; date-only sources keep their calendar day.
+  assert.equal(listingDateDisplay({...posting,postedAt:'2026-12-09T06:18:58.978Z'}).text,'Dec 8, 2026');
+  assert.equal(listingDateDisplay({...posting,postedAt:'2026-12-09T00:00:00.000Z',postedAtSource:'date_only'}).text,'Dec 9, 2026');
 });
 const job=(id:string):PublicJob=>({id,company:'Example',title:'Software Engineering Intern',term:'Summer 2027',location:'New York, NY',workMode:'in_person',postedAt:'2026-11-20T12:00:00Z',postedAtSource:'exact',applyUrl:`https://example.com/jobs/${id}`,linkedInUrl:null,category:'Software',salary:null,sources:['example'],verifiedCompany:true});
 test('Pacific midnight separates calendar days, including daylight saving transitions',()=>{
