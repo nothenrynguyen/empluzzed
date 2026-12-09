@@ -29,8 +29,10 @@ export function BoardShell({ loading }: { loading: ReactNode }) {
         <p className="eyebrow">Job board</p>
         <h1 key={type} className="board-heading">{BOARD_PAGES[type].heading}</h1>
         <p>No sign-up. No BS. Here are the jobs, with hourly refreshes.</p>
-        <Suspense fallback={<BoardSwitch current={type} />}><BoardSwitch current={type} onSelect={select} /></Suspense>
       </div>
+    </div>
+    <div className="board-switch-row">
+      <Suspense fallback={<BoardSwitch current={type} />}><BoardSwitch current={type} onSelect={select} /></Suspense>
     </div>
     <Suspense fallback={loading}><JobBoard type={type} loading={type === routeType ? loading : undefined} /></Suspense>
   </section>;

@@ -202,6 +202,8 @@ export function JobBoard({ type, loading }: JobBoardProps) {
   return (
     <>
       <BoardStatus message={`${jobs.length} matching ${jobs.length === 1 ? "role" : "roles"}.${jobs.length > 0 ? ` Page ${safePage + 1} of ${pageCount}.` : ""}`} />
+      <BoardFreshnessControls value={dateWindow} onChange={value=>{remember({dateWindow:value});resetPage();}}
+        storageError={preferenceError} onReset={()=>{resetPreferences();setQuery('');setStatusFilter('All');resetPage();router.replace(`${type==='internships'?'/internships':'/jobs'}?role=all`,{scroll:false});}} />
       <div className="role-toolbar">
         <RoleTabs selection={roleSelection} type={type} onNavigate={resetPage} />
         <button
@@ -214,7 +216,7 @@ export function JobBoard({ type, loading }: JobBoardProps) {
           <span aria-hidden="true">★</span> Saved {savedInCollectionCount + unavailableSaved.length}
         </button>
       </div>
-      <div className="hidden-companies-toolbar"><button className="hidden-companies-toggle" type="button" aria-expanded={hiddenCompaniesOpen} aria-controls="hidden-companies-panel" title="Companies hidden in this browser" onClick={() => setHiddenCompaniesOpen((open) => !open)}>{hiddenCompaniesOpen ? "Hide company list" : "Show hidden companies"} ({hiddenCompanies.length})</button></div>
+      {hiddenCompanies.length || hiddenCompaniesOpen ? <div className="hidden-companies-toolbar"><button className="hidden-companies-toggle" type="button" aria-expanded={hiddenCompaniesOpen} aria-controls="hidden-companies-panel" title="Companies hidden in this browser" onClick={() => setHiddenCompaniesOpen((open) => !open)}>{hiddenCompaniesOpen ? "Hide company list" : "Show hidden companies"} ({hiddenCompanies.length})</button></div> : null}
       {hiddenCompaniesOpen ? <HiddenCompanies companies={hiddenCompanies} onRestore={(name) => { if (updateHiddenCompany(name, false)) { setLastHidden(null); resetPage(); } }} /> : null}
       {lastHidden && hiddenKeys.has(companyPreferenceKey(lastHidden)) ? <div className="hidden-company-notice" role="status">{lastHidden} hidden from your feed. <button type="button" onClick={() => { if (updateHiddenCompany(lastHidden, false)) { setLastHidden(null); resetPage(); } }}>Undo</button></div> : null}
       {hiddenError ? <p role="alert" className="state-card">Could not save your hidden-company preference. Check that browser storage is available and try again.</p> : null}
@@ -230,8 +232,6 @@ export function JobBoard({ type, loading }: JobBoardProps) {
         <span className="refresh-age">&middot; updated {formatSnapshotAge(snapshot.generatedAt, now)}</span>
         <span className="matching-count"><strong>{jobs.length}</strong> matching roles</span>
       </div>
-      <BoardFreshnessControls value={dateWindow} onChange={value=>{remember({dateWindow:value});resetPage();}}
-        storageError={preferenceError} onReset={()=>{resetPreferences();setQuery('');setStatusFilter('All');resetPage();router.replace(`${type==='internships'?'/internships':'/jobs'}?role=all`,{scroll:false});}} />
       <JobFilters
         query={query}
         regions={regions}
