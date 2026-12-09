@@ -39,7 +39,10 @@ export const updates: MonthlyUpdate[] = [
         heading: "Fewer clicks",
         items: [
           "Both job boards now have an Internships / Early Career switch, so you no longer go back Home to change boards.",
-          "The top bar now links straight to Internships, Early Career, Applications and About.",
+          "The switch is now a slider that swaps the listings in place. Your search and filters stay put, and the other board loads in the background so switching is instant.",
+          "The board header is slimmer: New today and This week sit beside the board switch, and the hidden-companies link only appears once you hide a company.",
+          "Saved jobs and the Applications tracker are gone. Almost nobody used them, so the board and top bar are simpler without them.",
+          "The top bar now links straight to Internships, Early Career and About.",
           "How the board works, Data sources and Feedback are now short sections of one About page. Old links still work.",
           "Fixed several accessibility issues, including link contrast and keyboard access to the application tracker on phones.",
         ],

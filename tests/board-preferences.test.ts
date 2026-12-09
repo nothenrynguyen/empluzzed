@@ -63,12 +63,11 @@ test('Unknown legacy dates and first-time holds do not become new listings',()=>
   assert.equal(promoted.jobs[0].firstPublishedAt,'2026-11-21T14:00:00Z');
   assert.throws(()=>readPublicationDates({version:1,dates:{bad:'yesterday'}}));
 });
-test('Date windows compose with existing eligibility, search and saves, retaining default sorting',()=>{
+test('Date windows compose with existing eligibility and search, retaining default sorting',()=>{
   const a={...job('a'),firstPublishedAt:'2026-11-20T09:00:00Z',postedAt:'2026-11-20T12:00:00Z'};
   const b={...job('b'),firstPublishedAt:'2026-11-20T10:00:00Z',postedAt:'2026-11-19T12:00:00Z'};
-  const filters={type:'internships' as const,roleSelection:{family:'all' as const,specialty:null},query:'',regions:[] as const,metros:[],modes:[],terms:[],companyTiers:[],savedOnly:false,savedJobIds:new Set<string>(),now:new Date('2026-11-20T15:00:00Z')};
+  const filters={type:'internships' as const,roleSelection:{family:'all' as const,specialty:null},query:'',regions:[] as const,metros:[],modes:[],terms:[],companyTiers:[],now:new Date('2026-11-20T15:00:00Z')};
   assert.deepEqual(filterJobs([a,b],filters).map(job=>job.id),['a','b']);
   assert.deepEqual(filterJobs([a,b],{...filters,dateWindow:'today'}).map(job=>job.id),['b','a']);
-  assert.deepEqual(filterJobs([a,b],{...filters,dateWindow:'today',savedOnly:true,savedJobIds:new Set(['a'])}).map(job=>job.id),['a']);
   assert.equal(filterJobs([a,b],{...filters,dateWindow:'today',query:'nonexistent'}).length,0);
 });

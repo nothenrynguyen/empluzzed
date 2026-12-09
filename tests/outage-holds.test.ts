@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allSnapshotJobs, type PublicJob, type JobsSnapshot } from "../lib/jobs";
+import { type PublicJob, type JobsSnapshot } from "../lib/jobs";
 import { buildOutageHolds, validateOutageHolds } from "../lib/ingestion/outage-holds";
 import { buildListingChanges } from "../lib/ingestion/listing-changes";
 import { createListingChangeEvidence } from "../lib/ingestion/listing-change-evidence";
@@ -11,7 +11,6 @@ import { buildJobsSummary } from "../lib/job-summary";
 import { jobIdentity, opportunityIdentity } from "../lib/source-normalization";
 import { recentRecoveryDenials, type RecoveryState } from "../lib/ingestion/employer-recovery";
 import { createSnapshotPoller } from "../lib/snapshot-polling";
-import { retainSavedDetails, missingSavedDetails } from "../lib/saved-job-details";
 import { availabilityInventory } from "../lib/ingestion/availability-inventory";
 
 const now = new Date("2026-11-17T23:00:00Z");
@@ -118,17 +117,13 @@ test("coverage tracks proven holds while still blocking unexplained disappearanc
   assert.throws(() => assertCoverageSafe(assessCoverage(previous, current, unexplained)), /Refusing/);
 });
 
-test("summary, polling and saved details keep current and held jobs separate", async () => {
+test("summary and polling keep current and held jobs separate", async () => {
   const active = job(2), held = buildOutageHolds([job()], changes([job()]), now)[0];
   const snapshot: JobsSnapshot = {generatedAt: now.toISOString(), jobs: [active], awaitingVerification: [held], sourceHealth: [], quarantinedCount: 0};
   const summary = buildJobsSummary(snapshot);
   assert.equal(summary.totalJobs, 1);
   assert.equal(summary.internships, 1);
   assert.equal(summary.awaitingVerification?.internships, 1);
-  const ids = new Set([held.id]);
-  const details = retainSavedDetails([], ids, allSnapshotJobs(snapshot), "internships");
-  assert.equal(details[0].title, held.title);
-  assert.equal(missingSavedDetails(details, ids, allSnapshotJobs(snapshot), "internships").length, 0);
   let received: JobsSnapshot | undefined;
   const poller = createSnapshotPoller({type: "internships", isVisible: () => true,
     fetcher: async () => Response.json(snapshot), onInitialError: () => assert.fail("unexpected error"), onSnapshot: value => {received = value;}});
@@ -161,7 +156,7 @@ test("restoration requires a positive check after the last outage observation", 
   assert.equal(canRestoreHeldJob(held, later.toISOString(), new Date(later.getTime() + 86400000)), false);
 });
 
-test("known saved-ID aliases cannot inflate counts or bypass a held opportunity", () => {
+test("known job-ID aliases cannot inflate counts or bypass a held opportunity", () => {
   const canonical = job(), alias = {...job(2), id: "legacy", title: "Alternate source title"};
   const aliases = {legacy: canonical.id};
   const current = availabilityInventory([alias, canonical], [], aliases);

@@ -1,7 +1,6 @@
 import Image from "next/image";
 import { useState } from "react";
 import { trackActivity } from "@/lib/activity-client";
-import { ApplicationStatusSelect } from "./ApplicationStatusSelect";
 import { VerificationStatus } from "./VerificationStatus";
 import { companyTierLabel } from "@/lib/company-tiers";
 import { applyHref, type PublicJob } from "@/lib/jobs";
@@ -24,9 +23,7 @@ type JobResultsProps = {
   jobs: readonly PublicJob[];
   totalJobCount: number;
   emptyMessage: string;
-  savedJobIds: ReadonlySet<string>;
   expandedJobId: string | null;
-  onToggleSaved: (jobId: string) => void;
   onHideCompany?: (name: string) => void;
   onToggleExpanded: (jobId: string) => void;
 };
@@ -38,9 +35,7 @@ export function JobResults({
   jobs,
   totalJobCount,
   emptyMessage,
-  savedJobIds,
   expandedJobId,
-  onToggleSaved,
   onHideCompany,
   onToggleExpanded,
 }: JobResultsProps) {
@@ -52,8 +47,6 @@ export function JobResults({
       jobs={jobs}
       totalJobCount={totalJobCount}
       emptyMessage={emptyMessage}
-      savedJobIds={savedJobIds}
-      onToggleSaved={onToggleSaved}
       onHideCompany={onHideCompany}
     />
   );
@@ -64,9 +57,7 @@ export function JobResults({
       jobs={jobs}
       totalJobCount={totalJobCount}
       emptyMessage={emptyMessage}
-      savedJobIds={savedJobIds}
       expandedJobId={expandedJobId}
-      onToggleSaved={onToggleSaved}
       onHideCompany={onHideCompany}
       onToggleExpanded={onToggleExpanded}
     />
@@ -84,14 +75,12 @@ export function JobResults({
   );
 }
 
-function CompactJobView({ addedDates, className, jobs, totalJobCount, emptyMessage, savedJobIds, onToggleSaved, onHideCompany }: {
+function CompactJobView({ addedDates, className, jobs, totalJobCount, emptyMessage, onHideCompany }: {
   addedDates:boolean;
   className: string;
   jobs: readonly PublicJob[];
   totalJobCount: number;
   emptyMessage: string;
-  savedJobIds: ReadonlySet<string>;
-  onToggleSaved: (jobId: string) => void;
   onHideCompany?: (name: string) => void;
 }) {
   return (
@@ -102,7 +91,6 @@ function CompactJobView({ addedDates, className, jobs, totalJobCount, emptyMessa
           <span role="columnheader">Position</span>
           <span role="columnheader">Location</span>
           <span role="columnheader">{addedDates?'Added':'Date'}</span>
-          <span role="columnheader">Save</span>
           <span role="columnheader">{jobs.some(job => job.verification) ? "Listing" : "Apply"}</span>
           <span role="columnheader">LinkedIn</span>
           {onHideCompany ? <span role="columnheader"><span className="sr-only">More actions</span></span> : null}
@@ -132,7 +120,6 @@ function CompactJobView({ addedDates, className, jobs, totalJobCount, emptyMessa
                   : <span className="location-label" title={location.full}>{location.compact}</span>}
               </div>
               <div className="job-table-date" role="cell" data-label={addedDates?'Added':'Date'}><ListingDate job={job} added={addedDates} /></div>
-              <div className="job-table-action" role="cell" data-label="Save"><SaveButton compact isSaved={savedJobIds.has(job.id)} job={job} onToggle={() => onToggleSaved(job.id)} /></div>
               <div className="job-table-action" role="cell" data-label={job.verification ? "Listing" : "Apply"}><a className="button table-button primary" href={applyHref(job)} target="_blank" rel="noreferrer" title={job.verification ? "Open the employer listing. Availability is awaiting verification." : undefined} onClick={() => trackActivity("apply_click")}>{job.verification ? "Open" : "Apply"}</a></div>
               <div className="job-table-action" role="cell" data-label="LinkedIn"><a className="button table-button secondary" href={getLinkedInUrl(job)} target="_blank" rel="noreferrer">LinkedIn</a></div>
               {onHideCompany ? <div className="job-table-action" role="cell" data-label="More"><CompanyActions company={job.company} onHide={onHideCompany} /></div> : null}
@@ -145,15 +132,13 @@ function CompactJobView({ addedDates, className, jobs, totalJobCount, emptyMessa
   );
 }
 
-function CardJobView({ addedDates, className, jobs, totalJobCount, emptyMessage, savedJobIds, expandedJobId, onToggleSaved, onToggleExpanded, onHideCompany }: {
+function CardJobView({ addedDates, className, jobs, totalJobCount, emptyMessage, expandedJobId, onToggleExpanded, onHideCompany }: {
   addedDates:boolean;
   className: string;
   jobs: readonly PublicJob[];
   totalJobCount: number;
   emptyMessage: string;
-  savedJobIds: ReadonlySet<string>;
   expandedJobId: string | null;
-  onToggleSaved: (jobId: string) => void;
   onHideCompany?: (name: string) => void;
   onToggleExpanded: (jobId: string) => void;
 }) {
@@ -193,7 +178,6 @@ function CardJobView({ addedDates, className, jobs, totalJobCount, emptyMessage,
                 </div>
               ) : null}
               <div className="job-tile-actions">
-                <SaveButton isSaved={savedJobIds.has(job.id)} job={job} onToggle={() => onToggleSaved(job.id)} />
                 <a className="button secondary" href={getLinkedInUrl(job)} target="_blank" rel="noreferrer" aria-label={`${job.company} on LinkedIn`} title="LinkedIn"><span className="linkedin-mark">in</span></a>
                 <a className="button primary apply-pill" href={applyHref(job)} target="_blank" rel="noreferrer" onClick={() => trackActivity("apply_click")}>{job.verification ? "Check listing" : "Apply"}</a>
               </div>
@@ -226,25 +210,6 @@ function CompanyLogo({ company, onError }: { company: string; onError: () => voi
   return (
     <div className="company-logo" aria-hidden="true">
       <Image src={logoUrl} alt="" width={40} height={40} unoptimized onError={onError} />
-    </div>
-  );
-}
-
-function SaveButton({ compact = false, isSaved, job, onToggle }: { compact?: boolean; isSaved: boolean; job: PublicJob; onToggle: () => void }) {
-  const [sparkleBurst, setSparkleBurst] = useState(0);
-  const action = isSaved ? "Remove saved job" : "Save job";
-  const handleToggle = () => {
-    if (!isSaved) setSparkleBurst((burst) => burst + 1);
-    onToggle();
-  };
-
-  return (
-    <div className="saved-job-controls"><button className={`button save-button ${compact ? "compact-save" : "secondary"} ${isSaved ? "saved" : ""}`} type="button" onClick={handleToggle} aria-pressed={isSaved} aria-label={`${action}: ${job.title} at ${job.company}`} title={action}>
-      <span className={sparkleBurst > 0 ? "save-star sparkling" : "save-star"} aria-hidden="true" key={`star-${sparkleBurst}`}>★</span>
-      {sparkleBurst > 0 ? <span className="save-sparkles" aria-hidden="true" key={`sparkles-${sparkleBurst}`}><span /><span /><span /><span /><span /><span /></span> : null}
-      {compact ? <span className="sr-only">{isSaved ? "Saved" : "Save"}</span> : isSaved ? "Saved" : "Save"}
-    </button>
-    {isSaved ? <ApplicationStatusSelect jobId={job.id} title={`${job.title} at ${job.company}`} /> : null}
     </div>
   );
 }

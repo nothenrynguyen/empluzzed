@@ -356,7 +356,23 @@ export function classifyRoleTags(job: RoleClassificationCandidate): RoleTag[] {
   return ROLE_TAGS.map((role) => role.value).filter((tag) => tags.has(tag));
 }
 
+type CachedRoleTags = { title: string; category: string | undefined; rawText: string | undefined; roleTags: readonly string[] | undefined; tags: readonly RoleTag[] };
+const roleTagCache = new WeakMap<RoleCandidate, CachedRoleTags>();
+
+/**
+ * Role tags for a job. The board asks for these thousands of times per render (filters, specialty
+ * chips, counts), so results are remembered per job object and reused while its fields are unchanged.
+ * Each call returns its own array, so ingestion code can store or change it safely.
+ */
 export function getJobRoleTags(job: RoleCandidate): RoleTag[] {
+  const cached = roleTagCache.get(job);
+  if (cached && cached.title === job.title && cached.category === job.category && cached.rawText === job.rawText && cached.roleTags === job.roleTags) return [...cached.tags];
+  const tags = computeJobRoleTags(job);
+  roleTagCache.set(job, { title: job.title, category: job.category, rawText: job.rawText, roleTags: job.roleTags, tags: [...tags] });
+  return tags;
+}
+
+function computeJobRoleTags(job: RoleCandidate): RoleTag[] {
   if (isStoreRetailRole(job.title, job.rawText)) return [];
   // Re-evaluate changed design/support rules for snapshots created before this taxonomy.
   // Contextual customer-engineering evidence may exist only in ingestion descriptions.

@@ -37,8 +37,8 @@ export default function AboutPage() {
     </section>
 
     <section className="about-block" aria-labelledby="your-data-title">
-      <h2 id="your-data-title">Your saves stay with you</h2>
-      <p>Saved jobs and the <Link href="/applications">Applications tracker</Link> live in this browser. No account, no sync. Download a backup before clearing site data. Analytics is optional and off until you allow it (<Link href="/privacy">privacy details</Link>).</p>
+      <h2 id="your-data-title">Your settings stay with you</h2>
+      <p>Filters and hidden companies live in this browser. No account, no sync. Analytics is optional and off until you allow it (<Link href="/privacy">privacy details</Link>).</p>
     </section>
 
     <section id="sources" className="about-block" aria-labelledby="sources-title">

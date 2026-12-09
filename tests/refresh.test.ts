@@ -117,7 +117,7 @@ test("redirects are rejected without forwarding a GitHub credential", async () =
 function snapshot(generatedAt: string): JobsSnapshot {
   return { generatedAt, jobs: [], quarantinedCount: 0, sourceHealth: [] };
 }
-function browserFixture() {
+function browserFixture(since?: string) {
   const seen: JobsSnapshot[] = [];
   const calls: string[] = [];
   let visible = true;
@@ -125,7 +125,7 @@ function browserFixture() {
   let current = snapshot("2026-10-26T11:20:00Z");
   let initialErrors = 0;
   const poller = createSnapshotPoller({
-    type: "internships", isVisible: () => visible,
+    type: "internships", isVisible: () => visible, since,
     onSnapshot: (next) => seen.push(next), onInitialError: () => { initialErrors++; },
     fetcher: async (url, init) => {
       assert.equal(init?.cache, "no-store");
@@ -144,6 +144,17 @@ test("open board checks small summary and only downloads newer collections", asy
   await f.poller.refresh();
   assert.deepEqual(f.calls, ["/internships.json", "/summary.json"]);
   assert.equal(f.seen.length, 1);
+  f.setSnapshot(snapshot("2026-10-26T12:20:00Z"));
+  await f.poller.refresh();
+  assert.deepEqual(f.calls.slice(-2), ["/summary.json", "/internships.json"]);
+  assert.equal(f.seen.at(-1)?.generatedAt, "2026-10-26T12:20:00Z");
+});
+
+test("a board reopened from the tab cache only checks the summary", async () => {
+  const f = browserFixture("2026-10-26T11:20:00Z");
+  await f.poller.refresh();
+  assert.deepEqual(f.calls, ["/summary.json"]);
+  assert.equal(f.seen.length, 0);
   f.setSnapshot(snapshot("2026-10-26T12:20:00Z"));
   await f.poller.refresh();
   assert.deepEqual(f.calls.slice(-2), ["/summary.json", "/internships.json"]);

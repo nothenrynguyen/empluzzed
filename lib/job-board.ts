@@ -21,8 +21,6 @@ type JobBoardFilters = {
   modes: readonly string[];
   terms: readonly string[];
   companyTiers: readonly CompanyTier[];
-  savedOnly: boolean;
-  savedJobIds: ReadonlySet<string>;
   dateWindow?: JobDateWindow;
   now?: Date;
 };
@@ -44,8 +42,7 @@ export function filterJobs(jobs: readonly PublicJob[], filters: JobBoardFilters)
         && (filters.metros.length === 0 || filters.metros.some((metro) => jobMetros.includes(metro)))
         && (filters.modes.length === 0 || filters.modes.includes(job.workMode))
         && (filters.terms.length === 0 || filters.terms.includes(job.term))
-        && (filters.companyTiers.length === 0 || filters.companyTiers.some((tier) => hasCompanyTier(job.company, tier)))
-        && (!filters.savedOnly || filters.savedJobIds.has(job.id));
+        && (filters.companyTiers.length === 0 || filters.companyTiers.some((tier) => hasCompanyTier(job.company, tier)));
     })
     .sort((a, b) => new Date(filters.dateWindow&&filters.dateWindow!=='all'?b.firstPublishedAt!:b.postedAt).getTime()
       - new Date(filters.dateWindow&&filters.dateWindow!=='all'?a.firstPublishedAt!:a.postedAt).getTime());
@@ -69,6 +66,3 @@ export function getAvailableMetroOptions(jobs: readonly PublicJob[], type: JobCo
   return JOB_METROS.filter(([metro]) => metro !== "raleigh-durham" && available.has(metro));
 }
 
-export function countSavedJobs(jobs: readonly PublicJob[], type: JobCollection, savedJobIds: ReadonlySet<string>): number {
-  return jobs.filter((job) => isInCollection(job, type) && savedJobIds.has(job.id)).length;
-}
