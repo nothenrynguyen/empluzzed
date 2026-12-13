@@ -140,13 +140,31 @@ test("a 200 page that does not parse records which check failed and the page sha
   const moved=`<html><head><title>Intern</title></head><body><h1>Intern</h1><a href="/apply/x">Apply</a><script id="__NEXT_DATA__">{}</script></body></html>`;
   const result=diagnoseOfficialCareerPage(official,moved);
   assert.ok("failure" in result);
-  assert.deepEqual(result.shape,{bytes:moved.length,title:"Intern",h1:"Intern",h2:"",applyLinks:["/apply/x"],labels:[],nextData:true});
+  assert.equal(result.failure,"apply-link-missing");
+  assert.deepEqual(result.shape,{bytes:moved.length,title:"Intern",h1:"Intern",h2:"",applyLinks:["/apply/x"],applyText:["Apply"],labels:[],nearTitle:["Intern","Apply"],nextData:true});
   const run=await enrichReviewedCareerPages([{...row,applyUrl:official}],{},now,(async()=>new Response(moved)) as typeof fetch);
   const record=Object.values(run.state)[0];
-  assert.equal(record.parseFailure,"title-missing");assert.equal(record.posting,undefined);
-  assert.deepEqual(run.queue.parseFailures,[{employer:"TikTok",failure:"title-missing",pages:1}]);
+  assert.equal(record.parseFailure,"apply-link-missing");assert.equal(record.posting,undefined);
+  assert.deepEqual(run.queue.parseFailures,[{employer:"TikTok",failure:"apply-link-missing",pages:1}]);
   assert.equal(careerPageEvidenceAt(run.candidates[0]),undefined);
   const fixed=await enrichReviewedCareerPages([{...row,applyUrl:official}],run.state,new Date(now.getTime()+2*3600000),(async()=>new Response(page())) as typeof fetch);
   const renewed=Object.values(fixed.state)[0];
   assert.ok(renewed.posting);assert.equal(renewed.parseFailure,undefined);assert.equal(renewed.pageShape,undefined);
+});
+
+// December 2026 TikTok layout seen by the hosted refresh: job title in h1, a
+// generic h2, empty <title>, apply link on lifeattiktok.com, "Requirements".
+const newLayout=(title="Frontend Software Engineer Graduate (Ads Interface) - 2027 Start",applyId=id,location="<p>Location</p><p>San Jose</p>")=>`<html><head><title></title></head><body><h2>Explore Jobs at TikTok</h2><div><h1>${title}</h1>${location}<a href="https://lifeattiktok.com/resume/${applyId}/apply">Apply</a></div><section><h3>Responsibilities</h3><p>Build and maintain reliable software systems for our users. Collaborate with engineers to improve platform architecture and application performance.</p></section><section><h3>Requirements</h3><p>Minimum Qualifications:\nIndividuals completing a Bachelor's degree in computer science. Programming experience in Python.</p></section></body></html>`;
+
+test("the December 2026 TikTok layout parses with the same exact-ID, location and early-career checks (C6)",()=>{
+  const parsed=parseOfficialCareerPage(official,newLayout());
+  assert.equal(parsed?.title,"Frontend Software Engineer Graduate (Ads Interface) - 2027 Start");
+  assert.equal(parsed?.location,"San Jose");
+  assert.match(parsed?.description??"",/Bachelor's degree/);
+  const failure=(html:string)=>{const result=diagnoseOfficialCareerPage(official,html);return "failure" in result?result.failure:null;};
+  assert.equal(failure(newLayout(undefined,"9999999999999999999")),"apply-link-missing");
+  assert.equal(failure(newLayout(undefined,undefined,"")),"fields-missing");
+  assert.equal(failure(newLayout("Senior Software Engineer")),"not-early-career");
+  assert.equal(failure(newLayout().replace("<title></title>","<title>Some other job</title>")),"title-mismatch");
+  assert.equal(parseOfficialCareerPage(official,newLayout().replace("<h1>","<p>This job is no longer available</p><h1>")),null);
 });

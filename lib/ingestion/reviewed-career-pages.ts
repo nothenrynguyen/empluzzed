@@ -12,9 +12,9 @@ export type ParseFailure = "not-official" | "closed" | "title-missing" | "title-
 // A compact description of a page that returned 200 but did not parse, so a
 // silent markup change is visible in the published state instead of only as
 // disappearing jobs. Public page text only, capped in length.
-export type PageShape = { bytes: number; title: string; h1: string; h2: string; applyLinks: string[]; labels: string[]; nextData: boolean };
+export type PageShape = { bytes: number; title: string; h1: string; h2: string; applyLinks: string[]; applyText?: string[]; labels: string[]; nearTitle?: string[]; nextData: boolean };
 export type CareerPageState = Record<string, { checkedAt: string; parserVersion?: number; targetUrl?: string; httpStatus?: number | null; closed?: boolean; posting?: Posting; parseFailure?: ParseFailure; pageShape?: PageShape }>;
-const PARSER_VERSION = 2;
+const PARSER_VERSION = 3;
 const evidence = new WeakMap<CandidateJob, string>();
 export const careerPageEvidenceAt = (row: CandidateJob) => evidence.get(row);
 const brandFor = (name: string): Brand | null => name.trim().toLowerCase() === "tiktok" ? "TikTok" : name.trim().toLowerCase() === "bytedance" ? "ByteDance" : null;
@@ -47,7 +47,11 @@ export function diagnoseOfficialCareerPage(url: string, html: string): { posting
   const clip=(value: string, max=120)=>value.replace(/\s+/g," ").trim().slice(0,max);
   const shape=(): PageShape=>({ bytes: html.length, title: clip($("title").first().text()), h1: clip($("h1").first().text()), h2: clip($("h2").first().text()),
     applyLinks: [...new Set($("a").toArray().map(e=>$(e).attr("href")??"").filter(href=>/apply|resume/i.test(href)))].slice(0,3).map(href=>clip(href,200)),
+    applyText: [...new Set($("a,button").toArray().filter(e=>/apply|resume/i.test(($(e).attr("href")??"")+" "+$(e).text())).map(e=>clip($(e).text(),40)))].slice(0,3),
     labels: [...new Set($("p,h1,h2,h3,h4,dt,span").toArray().map(e=>clip($(e).text(),40)).filter(text=>/^(?:location|responsibilities|qualifications|job description|requirements)\b/i.test(text)))].slice(0,8),
+    // Short texts right after the job heading, where the 2026-12 layout shows
+    // location and job type without a "Location:" label.
+    nearTitle: $("h1").first().parent().find("*").toArray().filter(e=>!$(e).children().length).map(e=>clip($(e).text(),60)).filter(Boolean).slice(0,8),
     nextData: html.includes("__NEXT_DATA__") });
   const fail=(failure: ParseFailure)=>({ failure, shape: shape() });
   if (!ref) return fail("not-official");
@@ -67,13 +71,19 @@ export function diagnoseOfficialCareerPage(url: string, html: string): { posting
   }
   $("script,style,template,noscript,[hidden],[aria-hidden='true']").remove();
   if(classifyListingResponse(200,$.html())==="closed")return fail("closed");
-  const title=$("h2").first().text().trim();
-  if (!title) return fail("title-missing");
-  if ($("title").text().trim() !== title) return fail("title-mismatch");
-  const apply=ref.company === "TikTok" ? `https://careers.tiktok.com/resume/${ref.id}/apply` : `https://jobs.bytedance.com/en/resume/${ref.id}/apply`;
-  if (!$("a").toArray().some(e=>$(e).attr("href")===apply && /apply to this job/i.test($(e).text()))) return fail("apply-link-missing");
-  const value=(label:string)=>$("p,h1,h2,h3").filter((_,e)=>$(e).text().trim()===label).first().next().text().trim();
-  const location=value("Location:"), responsibilities=value("Responsibilities"), qualifications=value("Qualifications");
+  // Two layouts. Original: the job title is the first h2 and equals <title>.
+  // December 2026 TikTok: the job title is the first h1, the first h2 is a
+  // generic "Explore Jobs" heading and <title> is empty in the served HTML.
+  // Either way the page must link to the application for this exact job ID.
+  const pageTitle=$("title").text().trim(), h1=$("h1").first().text().trim(), h2=$("h2").first().text().trim();
+  const title=h2 && pageTitle===h2 ? h2 : h1 && (!pageTitle || pageTitle===h1) ? h1 : "";
+  if (!h1 && !h2) return fail("title-missing");
+  if (!title) return fail("title-mismatch");
+  const applyUrls=ref.company === "TikTok" ? [`https://careers.tiktok.com/resume/${ref.id}/apply`, `https://lifeattiktok.com/resume/${ref.id}/apply`]
+    : [`https://jobs.bytedance.com/en/resume/${ref.id}/apply`];
+  if (!$("a").toArray().some(e=>applyUrls.includes($(e).attr("href") ?? "") && /\bapply\b/i.test($(e).text()))) return fail("apply-link-missing");
+  const value=(...labels:string[])=>$("p,h1,h2,h3,h4").filter((_,e)=>labels.includes($(e).text().trim())).first().next().text().trim();
+  const location=value("Location:","Location"), responsibilities=value("Responsibilities"), qualifications=value("Qualifications","Requirements");
   if (!location || responsibilities.length<80 || qualifications.length<40) return fail("fields-missing");
   if (!isEarlyCareerTitle(title.replace(/\bgraduates\b/gi,"Graduate"),qualifications)) return fail("not-early-career");
   if (hasRequiredExperienceConflict(qualifications)) return fail("experience-conflict");
