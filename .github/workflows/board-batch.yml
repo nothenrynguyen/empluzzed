@@ -1,0 +1,64 @@
+name: Weekly board batch
+
+on:
+  workflow_dispatch:
+    inputs:
+      size:
+        description: Boards to add
+        required: false
+        default: "25"
+  schedule:
+    - cron: "0 8 * * 1"
+      timezone: "America/Los_Angeles"
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: board-batch
+  cancel-in-progress: false
+
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Pick and check this week's boards
+        id: batch
+        run: |
+          mkdir -p .cache
+          node scripts/board-batch.mjs --size=${{ inputs.size || '25' }} --out=.cache/board-batch.md
+      - name: Push the batch branch
+        if: steps.batch.outputs.changed == 'true'
+        id: branch
+        run: |
+          branch="board-batch/$(TZ=America/Los_Angeles date +%Y-%m-%d)"
+          git config user.name "app-expo-bot"
+          git config user.email "app-expo-bot@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add data/pinned-boards.json data/unpinned-boards.json
+          git commit -m "C5: weekly board batch (+${{ steps.batch.outputs.added }} / -${{ steps.batch.outputs.unpinned }})"
+          git push --force origin "$branch"
+          echo "name=$branch" >> "$GITHUB_OUTPUT"
+      - name: Open the pull request
+        if: steps.batch.outputs.changed == 'true'
+        uses: actions/github-script@v9
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+          ADDED: ${{ steps.batch.outputs.added }}
+          UNPINNED: ${{ steps.batch.outputs.unpinned }}
+        with:
+          script: |
+            const fs = await import('node:fs/promises');
+            const { openBoardBatch } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/board-batch-pr.mjs`);
+            const body = await fs.readFile('.cache/board-batch.md', 'utf8');
+            const title = `Weekly board batch: pin ${process.env.ADDED}${Number(process.env.UNPINNED) ? `, unpin ${process.env.UNPINNED}` : ''}`;
+            console.log(await openBoardBatch({ github, context, branch: process.env.BRANCH, title, body }));
