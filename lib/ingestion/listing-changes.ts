@@ -125,3 +125,30 @@ export function formatListingChangesSummary(report: ReturnType<typeof buildListi
   if (pending.length > 10) lines.push(`See the report for ${pending.length - 10} additional cases.`);
   return lines.join("\n") + "\n";
 }
+
+type PriorRemoval = { identity: string; company: string; title: string; applyUrl: string; previousUrls?: string[]; sources?: string[];
+  category: DisappearanceCategory; reason: RemovalReason; evidence: ListingChangeEvidence | null };
+
+const healthyAbsent = (evidence: ListingChangeEvidence | null | undefined) => !!evidence?.board && evidence.board.membership === "absent"
+  && evidence.board.status === "ok" && (!evidence.board.outcome || evidence.board.outcome === "healthy") && !evidence.board.outage && !evidence.board.retired;
+
+/**
+ * Owner decision (December 13, 2026, ROADMAP C6): a job missing from its
+ * employer's working board counts as closed once a second refresh confirms
+ * it. The first refresh removes it as `unresolved`, exactly as before; the
+ * next refresh re-checks the same board and, if the board is still healthy
+ * and the job still absent and not republished, records the confirmation.
+ * Publication is unchanged; only the label and daily counts move.
+ */
+export function confirmBoardClosures(input: {
+  previousReport: { generatedAt?: string; removedOpportunities?: PriorRemoval[] } | null | undefined;
+  trackedIdentities: Set<string>;
+  evidenceFor: (job: PublicJob) => ListingChangeEvidence;
+}) {
+  const rows = (input.previousReport?.removedOpportunities ?? []).filter(row => row.category === "unresolved"
+    && row.reason === "absent-from-employer-board" && healthyAbsent(row.evidence));
+  const confirmed = rows.filter(row => !input.trackedIdentities.has(row.identity)
+    && healthyAbsent(input.evidenceFor({ company: row.company, title: row.title, applyUrl: row.applyUrl, sources: row.sources ?? [] } as PublicJob)))
+    .map(row => ({ identity: row.identity, company: row.company, title: row.title, applyUrl: row.applyUrl, boardId: row.evidence!.board!.id }));
+  return { removedAt: input.previousReport?.generatedAt ?? null, checked: rows.length, confirmed };
+}

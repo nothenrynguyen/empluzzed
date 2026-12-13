@@ -62,3 +62,14 @@ test("history is bounded and the summary uses only complete days", () => {
   assert.equal(summary.daysCounted, 7);
   assert.equal(summary.sevenDayAverageVerifiedAdded, 1);
 });
+
+test("board absences confirmed on a second refresh move from unresolved to closed on the day they left (C6)", () => {
+  let history = updateCoverageDaily(null, run({ runAt: "2026-12-07T07:30:00Z", previousCurrent: [job(1), job(2), job(3)], current: [job(3)],
+    removalCategories: { unresolved: 2 } }));
+  history = updateCoverageDaily(history, run({ runAt: "2026-12-07T08:30:00Z", previousCurrent: [job(3)], current: [job(3)],
+    confirmedClosures: { removedAt: "2026-12-07T07:30:00Z", count: 5 } }));
+  const day = history.days.find(row => row.date === "2026-12-06")!;
+  assert.deepEqual(day.removalCategories, { unresolved: 0, "confirmed-closed": 2 });
+  assert.equal(day.confirmedOnRecheck, 2);
+  assert.equal(history.days.find(row => row.date === "2026-12-07")!.confirmedOnRecheck, undefined);
+});
