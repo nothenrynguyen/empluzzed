@@ -8,13 +8,13 @@ import { inBatches } from "./concurrency";
 
 type Brand = "TikTok" | "ByteDance";
 type Posting = { company: Brand; url: string; title: string; location: string; description: string };
-export type ParseFailure = "not-official" | "closed" | "title-missing" | "title-mismatch" | "apply-link-missing" | "fields-missing" | "not-early-career" | "experience-conflict";
+export type ParseFailure = "not-official" | "closed" | "title-missing" | "title-mismatch" | "apply-link-missing" | "location-missing" | "fields-missing" | "not-early-career" | "experience-conflict";
 // A compact description of a page that returned 200 but did not parse, so a
 // silent markup change is visible in the published state instead of only as
 // disappearing jobs. Public page text only, capped in length.
 export type PageShape = { bytes: number; title: string; h1: string; h2: string; applyLinks: string[]; applyText?: string[]; labels: string[]; nearTitle?: string[]; nextData: boolean };
 export type CareerPageState = Record<string, { checkedAt: string; parserVersion?: number; targetUrl?: string; httpStatus?: number | null; closed?: boolean; posting?: Posting; parseFailure?: ParseFailure; pageShape?: PageShape }>;
-const PARSER_VERSION = 3;
+const PARSER_VERSION = 4;
 const evidence = new WeakMap<CandidateJob, string>();
 export const careerPageEvidenceAt = (row: CandidateJob) => evidence.get(row);
 const brandFor = (name: string): Brand | null => name.trim().toLowerCase() === "tiktok" ? "TikTok" : name.trim().toLowerCase() === "bytedance" ? "ByteDance" : null;
@@ -39,6 +39,21 @@ export function needsCareerPageEvidence(row: CandidateJob) {
 export function parseOfficialCareerPage(url: string, html: string): Posting | null {
   const result=diagnoseOfficialCareerPage(url,html);
   return "posting" in result ? result.posting : null;
+}
+
+// December 2026 TikTok header: the h1 is followed by unlabeled short texts,
+// [team, location, employment type], e.g. "R&D", "San Jose", "Regular". Take
+// the text directly before a known employment type, and only if it reads as
+// a place name, so a layout change fails closed instead of guessing.
+const EMPLOYMENT_TYPE=/^(?:regular|intern|internship|full[- ]time|part[- ]time|contract|temporary)$/i;
+function headerLocation($: ReturnType<typeof load>, h1: ReturnType<ReturnType<typeof load>>) {
+  const texts=h1.parent().find("*").toArray().filter(e=>!$(e).children().length && !$(e).is("a,button")).map(e=>$(e).text().trim()).filter(Boolean);
+  const start=texts.indexOf(h1.text().trim());
+  if (start<0) return "";
+  const after=texts.slice(start+1,start+5);
+  const type=after.findIndex(text=>EMPLOYMENT_TYPE.test(text));
+  const location=type>0 ? after[type-1] : "";
+  return /^[\p{L}][\p{L} .,'()-]{1,58}$/u.test(location) && !EMPLOYMENT_TYPE.test(location) ? location : "";
 }
 
 export function diagnoseOfficialCareerPage(url: string, html: string): { posting: Posting } | { failure: ParseFailure; shape: PageShape } {
@@ -83,8 +98,10 @@ export function diagnoseOfficialCareerPage(url: string, html: string): { posting
     : [`https://jobs.bytedance.com/en/resume/${ref.id}/apply`];
   if (!$("a").toArray().some(e=>applyUrls.includes($(e).attr("href") ?? "") && /\bapply\b/i.test($(e).text()))) return fail("apply-link-missing");
   const value=(...labels:string[])=>$("p,h1,h2,h3,h4").filter((_,e)=>labels.includes($(e).text().trim())).first().next().text().trim();
-  const location=value("Location:","Location"), responsibilities=value("Responsibilities"), qualifications=value("Qualifications","Requirements");
-  if (!location || responsibilities.length<80 || qualifications.length<40) return fail("fields-missing");
+  const location=value("Location:","Location") || (title===h1 ? headerLocation($, $("h1").first()) : "");
+  const responsibilities=value("Responsibilities"), qualifications=value("Qualifications","Requirements");
+  if (!location) return fail("location-missing");
+  if (responsibilities.length<80 || qualifications.length<40) return fail("fields-missing");
   if (!isEarlyCareerTitle(title.replace(/\bgraduates\b/gi,"Graduate"),qualifications)) return fail("not-early-career");
   if (hasRequiredExperienceConflict(qualifications)) return fail("experience-conflict");
   return {posting:{company:ref.company,url:ref.url,title,location,description:`Responsibilities\n${responsibilities}\nQualifications\n${qualifications}`}};
