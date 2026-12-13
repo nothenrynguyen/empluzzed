@@ -14,6 +14,8 @@ export type CoverageRun = {
   removalCategories: Record<string, number>;
   verificationRequests: number;
   identity: (applyUrl: string) => string | null;
+  /** Earlier removals a second refresh confirmed closed (C6): moved from unresolved to confirmed-closed on the day they left. */
+  confirmedClosures?: { removedAt: string | null; count: number };
 };
 
 export type CoverageDay = {
@@ -26,6 +28,8 @@ export type CoverageDay = {
   leftCurrent: number;
   movedToHeld: number;
   removalCategories: Record<string, number>;
+  /** Part of removalCategories["confirmed-closed"] that a second refresh confirmed after an unresolved board absence. */
+  confirmedOnRecheck?: number;
   verificationRequests: number;
   currentStart: number;
   currentEnd: number;
@@ -101,6 +105,16 @@ export function updateCoverageDaily(history: CoverageDailyHistory | null | undef
   day.net = day.currentEnd - day.currentStart;
 
   days.push(day);
+  const confirmed = run.confirmedClosures;
+  const removalDay = confirmed?.count && confirmed.removedAt ? days.find(row => row.date === pacificDate(confirmed.removedAt!)) : undefined;
+  if (removalDay) {
+    const moved = Math.min(confirmed!.count, removalDay.removalCategories.unresolved ?? 0);
+    if (moved) {
+      removalDay.removalCategories = { ...removalDay.removalCategories, unresolved: removalDay.removalCategories.unresolved - moved,
+        "confirmed-closed": (removalDay.removalCategories["confirmed-closed"] ?? 0) + moved };
+      removalDay.confirmedOnRecheck = (removalDay.confirmedOnRecheck ?? 0) + moved;
+    }
+  }
   days.sort((a, b) => a.date.localeCompare(b.date));
   return { ...base, days: days.slice(-COVERAGE_DAILY_MAX_DAYS) };
 }

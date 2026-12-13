@@ -29,7 +29,7 @@ import { sourceReviewHoldIdentity } from "../lib/ingestion/source-review-holds";
 import { buildSourceVerificationTargets, createSourceListingVerifier, sourceVerificationKey, sourceListingIsAllowed, type SourceVerificationTargets } from "../lib/ingestion/source-verification";
 import { buildRefreshReport } from "../lib/ingestion/refresh-report";
 import { createScreeningTracker } from "../lib/ingestion/screening";
-import { buildListingChanges, formatListingChangesSummary } from "../lib/ingestion/listing-changes";
+import { buildListingChanges, confirmBoardClosures, formatListingChangesSummary } from "../lib/ingestion/listing-changes";
 import { createListingChangeEvidence } from "../lib/ingestion/listing-change-evidence";
 import { completeBoardHistory } from "../lib/ingestion/board-history";
 import { assessCoverage, assertCoverageSafe } from "../lib/ingestion/coverage-guard";
@@ -540,6 +540,13 @@ async function main() {
     verificationTransitions: { held: awaitingVerification.filter(job => !previousByUrl.get(opportunityIdentity(job.applyUrl))?.verification).map(job => job.id),
       restored: jobs.filter(job => previousByUrl.get(opportunityIdentity(job.applyUrl))?.verification?.status === "awaiting").map(job => job.id) },
     outageEvidence: proposedChanges.removedOpportunities.filter(row => awaitingVerification.some(job => opportunityIdentity(job.applyUrl) === row.identity)) };
+  const listingChangesPath = path.join(root, "data/listing-changes.json");
+  const boardClosures = confirmBoardClosures({
+    previousReport: await readFile(listingChangesPath, "utf8").then(value => JSON.parse(value)).catch(() => null),
+    trackedIdentities: new Set(trackedJobs.map(job => opportunityIdentity(job.applyUrl)).filter((id): id is string => !!id)),
+    evidenceFor: changeInput.evidenceFor!,
+  });
+  Object.assign(listingChanges, { confirmedBoardClosures: boardClosures });
   const changeSummary = formatListingChangesSummary(listingChanges);
   console.log(changeSummary);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, changeSummary);
@@ -616,12 +623,13 @@ async function main() {
   const coverageDaily = updateCoverageDaily(await readFile(coverageDailyPath, "utf8").then(value => JSON.parse(value) as CoverageDailyHistory).catch(() => null), {
     runAt: snapshot.generatedAt, previousCurrent: previous?.jobs ?? [], current: jobs, held: awaitingVerification, previousHeld: previous?.awaitingVerification ?? [],
     removalCategories: listingChanges.categoryCounts ?? {}, identity: opportunityIdentity,
+    confirmedClosures: { removedAt: boardClosures.removedAt, count: boardClosures.confirmed.length },
     verificationRequests: (refreshReport.verification as { requests?: number }[]).reduce((sum, row) => sum + (row.requests ?? 0), 0),
   });
   await writeFile(coverageDailyPath, `${JSON.stringify(coverageDaily, null, 2)}\n`);
   await writeFile(path.join(root, "data/refresh-report.json"), `${JSON.stringify({ ...refreshReport,
     dailyCoverage: { path: "data/coverage-daily.json", ...coverageDailySummary(coverageDaily, pacificDate(snapshot.generatedAt)) } }, null, 2)}\n`);
-  await writeFile(path.join(root, "data/listing-changes.json"), `${JSON.stringify(listingChanges, null, 2)}\n`);
+  await writeFile(listingChangesPath, `${JSON.stringify(listingChanges, null, 2)}\n`);
   if (refreshReport.status === "failed") throw new Error("All sources failed; snapshot publication blocked.");
   if (refreshReport.status === "degraded" || awaitingVerification.length) {
     console.warn(`Refresh warning: healthy-source updates are ready; ${awaitingVerification.length} prior jobs remain held for verification.`);
