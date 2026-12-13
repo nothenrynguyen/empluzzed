@@ -8,7 +8,12 @@ import { inBatches } from "./concurrency";
 
 type Brand = "TikTok" | "ByteDance";
 type Posting = { company: Brand; url: string; title: string; location: string; description: string };
-export type CareerPageState = Record<string, { checkedAt: string; parserVersion?: number; targetUrl?: string; httpStatus?: number | null; closed?: boolean; posting?: Posting }>;
+export type ParseFailure = "not-official" | "closed" | "title-missing" | "title-mismatch" | "apply-link-missing" | "fields-missing" | "not-early-career" | "experience-conflict";
+// A compact description of a page that returned 200 but did not parse, so a
+// silent markup change is visible in the published state instead of only as
+// disappearing jobs. Public page text only, capped in length.
+export type PageShape = { bytes: number; title: string; h1: string; h2: string; applyLinks: string[]; labels: string[]; nextData: boolean };
+export type CareerPageState = Record<string, { checkedAt: string; parserVersion?: number; targetUrl?: string; httpStatus?: number | null; closed?: boolean; posting?: Posting; parseFailure?: ParseFailure; pageShape?: PageShape }>;
 const PARSER_VERSION = 2;
 const evidence = new WeakMap<CandidateJob, string>();
 export const careerPageEvidenceAt = (row: CandidateJob) => evidence.get(row);
@@ -32,9 +37,20 @@ export function needsCareerPageEvidence(row: CandidateJob) {
 }
 
 export function parseOfficialCareerPage(url: string, html: string): Posting | null {
+  const result=diagnoseOfficialCareerPage(url,html);
+  return "posting" in result ? result.posting : null;
+}
+
+export function diagnoseOfficialCareerPage(url: string, html: string): { posting: Posting } | { failure: ParseFailure; shape: PageShape } {
   const ref = officialCareerReference(url);
-  if (!ref) return null;
   const $=load(html);
+  const clip=(value: string, max=120)=>value.replace(/\s+/g," ").trim().slice(0,max);
+  const shape=(): PageShape=>({ bytes: html.length, title: clip($("title").first().text()), h1: clip($("h1").first().text()), h2: clip($("h2").first().text()),
+    applyLinks: [...new Set($("a").toArray().map(e=>$(e).attr("href")??"").filter(href=>/apply|resume/i.test(href)))].slice(0,3).map(href=>clip(href,200)),
+    labels: [...new Set($("p,h1,h2,h3,h4,dt,span").toArray().map(e=>clip($(e).text(),40)).filter(text=>/^(?:location|responsibilities|qualifications|job description|requirements)\b/i.test(text)))].slice(0,8),
+    nextData: html.includes("__NEXT_DATA__") });
+  const fail=(failure: ParseFailure)=>({ failure, shape: shape() });
+  if (!ref) return fail("not-official");
   // React streams completed career content in hidden S:n containers, then
   // moves it into visible template slots. Resolve only literal completed
   // segment moves emitted by this page, in order. Never execute page scripts
@@ -50,17 +66,18 @@ export function parseOfficialCareerPage(url: string, html: string): Posting | nu
     }
   }
   $("script,style,template,noscript,[hidden],[aria-hidden='true']").remove();
-  if(classifyListingResponse(200,$.html())==="closed")return null;
+  if(classifyListingResponse(200,$.html())==="closed")return fail("closed");
   const title=$("h2").first().text().trim();
-  if (!title || $("title").text().trim() !== title) return null;
+  if (!title) return fail("title-missing");
+  if ($("title").text().trim() !== title) return fail("title-mismatch");
   const apply=ref.company === "TikTok" ? `https://careers.tiktok.com/resume/${ref.id}/apply` : `https://jobs.bytedance.com/en/resume/${ref.id}/apply`;
-  if (!$("a").toArray().some(e=>$(e).attr("href")===apply && /apply to this job/i.test($(e).text()))) return null;
+  if (!$("a").toArray().some(e=>$(e).attr("href")===apply && /apply to this job/i.test($(e).text()))) return fail("apply-link-missing");
   const value=(label:string)=>$("p,h1,h2,h3").filter((_,e)=>$(e).text().trim()===label).first().next().text().trim();
   const location=value("Location:"), responsibilities=value("Responsibilities"), qualifications=value("Qualifications");
-  if (!location || responsibilities.length<80 || qualifications.length<40
-    || !isEarlyCareerTitle(title.replace(/\bgraduates\b/gi,"Graduate"),qualifications)
-    || hasRequiredExperienceConflict(qualifications)) return null;
-  return {company:ref.company,url:ref.url,title,location,description:`Responsibilities\n${responsibilities}\nQualifications\n${qualifications}`};
+  if (!location || responsibilities.length<80 || qualifications.length<40) return fail("fields-missing");
+  if (!isEarlyCareerTitle(title.replace(/\bgraduates\b/gi,"Graduate"),qualifications)) return fail("not-early-career");
+  if (hasRequiredExperienceConflict(qualifications)) return fail("experience-conflict");
+  return {posting:{company:ref.company,url:ref.url,title,location,description:`Responsibilities\n${responsibilities}\nQualifications\n${qualifications}`}};
 }
 
 export async function enrichReviewedCareerPages(candidates: CandidateJob[], state: CareerPageState, now: Date,
@@ -88,6 +105,7 @@ export async function enrichReviewedCareerPages(candidates: CandidateJob[], stat
     otherDue: waiting.filter(([key]) => !state[key]?.posting).length,
     selectedRenewals: due.filter(([key]) => !!state[key]?.posting).length,
     selectedOther: due.filter(([key]) => !state[key]?.posting).length,
+    parseFailures: [] as { employer: string; failure: ParseFailure; pages: number }[],
     byEmployer: [...Map.groupBy(waiting, ([, row]) => brandFor(row.company) ?? "unknown")].map(([employer, rows]) => ({
       employer, due: rows.length, renewalDue: rows.filter(([key]) => !!state[key]?.posting).length,
       selected: rows.filter(([key]) => selectedKeys.has(key)).length,
@@ -114,10 +132,17 @@ export async function enrichReviewedCareerPages(candidates: CandidateJob[], stat
       if (!response.ok) return;
       const body=await response.text();
       if(classifyListingResponse(response.status,body)==="closed"){next[key].closed=true;return;}
-      const posting=parseOfficialCareerPage(ref.url,body);
-      if (posting) next[key].posting=posting;
+      const parsed=diagnoseOfficialCareerPage(ref.url,body);
+      if ("posting" in parsed) next[key].posting=parsed.posting;
+      else { next[key].parseFailure=parsed.failure; next[key].pageShape=parsed.shape; }
     } catch { /* Inconclusive results stay pending, never successful by HTTP alone. */ }
   });
+  // Pages fetched this run that answered 200 but did not parse, by stage and
+  // employer. A non-zero count across a whole employer means its markup moved.
+  queue.parseFailures=
+    [...Map.groupBy(due.filter(([key])=>next[key]?.parseFailure),([key,row])=>`${brandFor(row.company)}|${next[key].parseFailure}`)]
+      .map(([group,rows])=>{const [employer,failure]=group.split("|");return {employer,failure:failure as ParseFailure,pages:rows.length};})
+      .sort((a,b)=>b.pages-a.pages);
   const dueKeys=new Set(due.map(([key])=>key)), verified=new Set<string>(), reused=new Set<string>();
   const rows=candidates.map(row=>{
     const key=canonicalizeUrl(row.applyUrl),record=key?next[key]:null,posting=record?.posting;

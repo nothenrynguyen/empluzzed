@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { careerPageEvidenceAt, enrichReviewedCareerPages, officialCareerReference, parseOfficialCareerPage } from "../lib/ingestion/reviewed-career-pages";
+import { careerPageEvidenceAt, diagnoseOfficialCareerPage, enrichReviewedCareerPages, officialCareerReference, parseOfficialCareerPage } from "../lib/ingestion/reviewed-career-pages";
 import type { CandidateJob } from "../lib/source-normalization";
 
 const now=new Date("2026-11-18T10:00:00Z"),id="7663042453461600517",official=`https://lifeattiktok.com/search/${id}`;
@@ -126,4 +126,27 @@ test("the lane checks at most 25 jobs with two requests each and rotates toward 
   assert.equal(first.attempted,25);assert.equal(first.requests,50);
   const second=await enrichReviewedCareerPages(rows,first.state,new Date(now.getTime()+60000),f);
   assert.equal(second.attempted,15);assert.equal(second.requests,30);
+});
+
+test("a 200 page that does not parse records which check failed and the page shape (C6)",async()=>{
+  const failure=(html:string)=>{const result=diagnoseOfficialCareerPage(official,html);return "failure" in result?result.failure:null;};
+  assert.equal(failure(page()),null);
+  assert.equal(failure(page(undefined,undefined,"9999999999999999999")),"apply-link-missing");
+  assert.equal(failure("<title>Jobs</title><h2>Jobs</h2>Apply now"),"apply-link-missing");
+  assert.equal(failure("<title>Jobs</title><div>No heading</div>"),"title-missing");
+  assert.equal(failure(page().replace("<title>","<title>TikTok Careers | ")),"title-mismatch");
+  assert.equal(failure(page("Senior Software Engineer")),"not-early-career");
+  assert.equal(failure(page(undefined,"Minimum Qualifications:\nAt least 7 years of professional software engineering experience is required.")),"experience-conflict");
+  const moved=`<html><head><title>Intern</title></head><body><h1>Intern</h1><a href="/apply/x">Apply</a><script id="__NEXT_DATA__">{}</script></body></html>`;
+  const result=diagnoseOfficialCareerPage(official,moved);
+  assert.ok("failure" in result);
+  assert.deepEqual(result.shape,{bytes:moved.length,title:"Intern",h1:"Intern",h2:"",applyLinks:["/apply/x"],labels:[],nextData:true});
+  const run=await enrichReviewedCareerPages([{...row,applyUrl:official}],{},now,(async()=>new Response(moved)) as typeof fetch);
+  const record=Object.values(run.state)[0];
+  assert.equal(record.parseFailure,"title-missing");assert.equal(record.posting,undefined);
+  assert.deepEqual(run.queue.parseFailures,[{employer:"TikTok",failure:"title-missing",pages:1}]);
+  assert.equal(careerPageEvidenceAt(run.candidates[0]),undefined);
+  const fixed=await enrichReviewedCareerPages([{...row,applyUrl:official}],run.state,new Date(now.getTime()+2*3600000),(async()=>new Response(page())) as typeof fetch);
+  const renewed=Object.values(fixed.state)[0];
+  assert.ok(renewed.posting);assert.equal(renewed.parseFailure,undefined);assert.equal(renewed.pageShape,undefined);
 });
