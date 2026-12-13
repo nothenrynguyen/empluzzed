@@ -1,0 +1,53 @@
+name: Weekly health report
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1"
+      timezone: "America/Los_Angeles"
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Fetch the job snapshot from a week ago
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .cache
+          since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits?sha=main&path=public/jobs.json&until=${since}&per_page=1" --jq '.[0].sha // empty')
+          if [ -n "$sha" ]; then
+            git fetch --quiet --depth=1 origin "$sha"
+            git show "$sha:public/jobs.json" > .cache/jobs-week-ago.json
+          fi
+          failed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/sync-jobs.yml/runs?status=failure&created=>=${since}&per_page=1" --jq '.total_count')
+          echo "FAILED_RUNS=${failed:-0}" >> "$GITHUB_ENV"
+      - name: Build the report
+        id: report
+        run: |
+          args="--failed-runs=${FAILED_RUNS} --out=.cache/health-report.md"
+          if [ -f .cache/jobs-week-ago.json ]; then args="$args --previous-jobs=.cache/jobs-week-ago.json"; fi
+          node scripts/health-report.mjs $args
+      - name: Post the report
+        uses: actions/github-script@v9
+        env:
+          NEEDS_COUNT: ${{ steps.report.outputs.needs_count }}
+        with:
+          script: |
+            const fs = await import('node:fs/promises');
+            const { publishWeeklyHealth, weeklyHealthTitle } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/weekly-health-issue.mjs`);
+            const body = await fs.readFile('.cache/health-report.md', 'utf8');
+            await publishWeeklyHealth({ github, context, title: weeklyHealthTitle(new Date(), Number(process.env.NEEDS_COUNT || 0)), body });
