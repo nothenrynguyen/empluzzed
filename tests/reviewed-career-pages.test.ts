@@ -163,7 +163,14 @@ test("the December 2026 TikTok layout parses with the same exact-ID, location an
   assert.match(parsed?.description??"",/Bachelor's degree/);
   const failure=(html:string)=>{const result=diagnoseOfficialCareerPage(official,html);return "failure" in result?result.failure:null;};
   assert.equal(failure(newLayout(undefined,"9999999999999999999")),"apply-link-missing");
-  assert.equal(failure(newLayout(undefined,undefined,"")),"fields-missing");
+  assert.equal(failure(newLayout(undefined,undefined,"")),"location-missing");
+  // The served header shape recorded December 13: team, location, employment type, unlabeled.
+  const header=(texts:string)=>parseOfficialCareerPage(official,newLayout(undefined,undefined,texts))?.location;
+  assert.equal(header("<div><span>R&amp;D</span><span>San Jose</span><span>Regular</span></div>"),"San Jose");
+  assert.equal(header("<div><span>R&amp;D</span><span>Seattle</span><span>Intern</span></div>"),"Seattle");
+  assert.equal(header("<div><span>R&amp;D</span><span>San Jose</span></div>"),undefined);
+  assert.equal(header("<div><span>Regular</span><span>San Jose</span></div>"),undefined);
+  assert.equal(header("<div><span>R&amp;D</span><span>https://x.example</span><span>Regular</span></div>"),undefined);
   assert.equal(failure(newLayout("Senior Software Engineer")),"not-early-career");
   assert.equal(failure(newLayout().replace("<title></title>","<title>Some other job</title>")),"title-mismatch");
   assert.equal(parseOfficialCareerPage(official,newLayout().replace("<h1>","<p>This job is no longer available</p><h1>")),null);
