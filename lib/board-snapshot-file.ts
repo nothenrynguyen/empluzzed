@@ -1,21 +1,44 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { buildCompanyPages, type CompanyPage } from "./company-pages";
 import type { JobsSnapshot } from "./jobs";
 import { summarizeBoard, type BoardSummary, type BoardType } from "./seo";
 
 // Build-time only: server components read the committed snapshot so the static HTML lists real jobs.
-const cache = new Map<BoardType, BoardSummary | null>();
+const snapshots = new Map<BoardType, JobsSnapshot | null>();
+const summaries = new Map<BoardType, BoardSummary | null>();
+let companyPages: CompanyPage[] | null = null;
 
-export function readBoardSummary(type: BoardType): BoardSummary | null {
-  if (cache.has(type)) return cache.get(type) ?? null;
-  let summary: BoardSummary | null = null;
+function readSnapshot(type: BoardType): JobsSnapshot | null {
+  if (snapshots.has(type)) return snapshots.get(type) ?? null;
+  let snapshot: JobsSnapshot | null = null;
   try {
     const file = path.join(process.cwd(), "public", `${type}.json`);
-    const snapshot = JSON.parse(readFileSync(file, "utf8")) as JobsSnapshot;
-    summary = summarizeBoard(snapshot.jobs ?? [], snapshot.generatedAt ?? null);
+    snapshot = JSON.parse(readFileSync(file, "utf8")) as JobsSnapshot;
   } catch {
-    summary = null;
+    snapshot = null;
   }
-  cache.set(type, summary);
+  snapshots.set(type, snapshot);
+  return snapshot;
+}
+
+export function readBoardSummary(type: BoardType): BoardSummary | null {
+  if (summaries.has(type)) return summaries.get(type) ?? null;
+  const snapshot = readSnapshot(type);
+  const summary = snapshot ? summarizeBoard(snapshot.jobs ?? [], snapshot.generatedAt ?? null) : null;
+  summaries.set(type, summary);
   return summary;
+}
+
+/** Companies with their own page, built from both committed snapshots. */
+export function readCompanyPages(): CompanyPage[] {
+  companyPages ??= buildCompanyPages({
+    internships: readSnapshot("internships")?.jobs ?? [],
+    fulltime: readSnapshot("fulltime")?.jobs ?? [],
+  });
+  return companyPages;
+}
+
+export function findCompanyPage(slug: string): CompanyPage | undefined {
+  return readCompanyPages().find((page) => page.slug === slug);
 }
