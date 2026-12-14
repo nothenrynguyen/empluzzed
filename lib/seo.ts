@@ -16,6 +16,7 @@ export const INDEXED_PAGES: ReadonlyArray<{ path: string; changeFrequency: "hour
   { path: "/internships", changeFrequency: "hourly", priority: 0.9 },
   { path: "/jobs", changeFrequency: "hourly", priority: 0.9 },
   { path: "/about", changeFrequency: "daily", priority: 0.5 },
+  { path: "/companies", changeFrequency: "daily", priority: 0.6 },
   { path: "/updates", changeFrequency: "weekly", priority: 0.4 },
   { path: "/privacy", changeFrequency: "monthly", priority: 0.2 },
 ];
@@ -35,8 +36,8 @@ export function absoluteUrl(path: string): string {
   return path === "/" ? SITE_URL : `${SITE_URL}${path}`;
 }
 
-/** Every indexable page plus one entry per monthly update. `refreshedAt` dates the hourly job pages. */
-export function sitemapEntries(updateMonths: readonly string[], refreshedAt: Date | null): SitemapEntry[] {
+/** Every indexable page, one entry per monthly update and one per company page. `refreshedAt` dates the hourly job pages. */
+export function sitemapEntries(updateMonths: readonly string[], refreshedAt: Date | null, companySlugs: readonly string[] = []): SitemapEntry[] {
   const pages = INDEXED_PAGES.map(({ path, changeFrequency, priority }): SitemapEntry => ({
     url: absoluteUrl(path),
     ...(refreshedAt && changeFrequency === "hourly" ? { lastModified: refreshedAt } : {}),
@@ -44,7 +45,13 @@ export function sitemapEntries(updateMonths: readonly string[], refreshedAt: Dat
     priority,
   }));
   const months = updateMonths.map((month): SitemapEntry => ({ url: absoluteUrl(`/updates/${month}`), changeFrequency: "monthly", priority: 0.3 }));
-  return [...pages, ...months];
+  const companies = companySlugs.map((slug): SitemapEntry => ({
+    url: absoluteUrl(`/companies/${slug}`),
+    ...(refreshedAt ? { lastModified: refreshedAt } : {}),
+    changeFrequency: "hourly",
+    priority: 0.7,
+  }));
+  return [...pages, ...months, ...companies];
 }
 
 export type BoardSummary = { total: number; employers: number; newest: PublicJob[]; generatedAt: string | null };

@@ -7,6 +7,7 @@ export function SiteFooter() {
       <span>empluzzed · Always free.</span>
       <Link href="/privacy">Privacy</Link>
       <AnalyticsPreferencesButton />
+      <Link href="/companies">Companies</Link>
       <Link href="/updates">Updates</Link>
       <Link className="feedback-link" href="/about#feedback">Feedback</Link>
       <span className="creator-credit">

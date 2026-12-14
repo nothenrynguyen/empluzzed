@@ -287,3 +287,18 @@ body { isolation:isolate; }
 
 
 
+.company-section { margin-top:34px; }
+.company-section h2 { margin:0 0 14px; font-size:20px; letter-spacing:-.02em; }
+.company-section h2 span { margin-left:6px; color:var(--muted); font-size:14px; font-weight:600; }
+.company-jobs .job-table-head,
+.company-jobs .job-table-row { grid-template-columns:minmax(220px,2fr) minmax(140px,1fr) 112px 78px; }
+.company-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; margin:0; padding:0; list-style:none; }
+.company-list a { display:flex; flex-direction:column; gap:4px; height:100%; padding:14px 16px; border:1px solid var(--line); border-radius:8px; color:inherit; text-decoration:none; transition:border-color .15s; }
+.company-list a:hover,.company-list a:focus-visible { border-color:var(--accent-bright); }
+.company-list strong { font-size:15px; }
+.company-list span { color:var(--muted); font-size:13px; }
+.company-more { margin:12px 0 0; color:var(--muted); font-size:14px; }
+@media (max-width:620px) {
+  .company-jobs .job-table-row { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"title title" "location date" "apply apply"; }
+  .company-jobs .job-table-date { text-align:right; }
+}

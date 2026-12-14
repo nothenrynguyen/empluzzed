@@ -18,7 +18,7 @@ export const updates: MonthlyUpdate[] = [
     date: "2026-12",
     label: "December 2026",
     title: "Clearer categories and more roles",
-    description: "Added a one-click switch between boards, folded four info pages into About, split Business into two tabs, redesigned Cards as a grid and improved role matching.",
+    description: "Added company pages, a one-click switch between boards and two Business tabs, folded four info pages into About, redesigned Cards as a grid and improved role matching.",
     intro: "December started with two goals: make it easier to find business roles, and stop good internships from slipping through role matching.",
     sections: [
       {
@@ -45,6 +45,13 @@ export const updates: MonthlyUpdate[] = [
           "The top bar now links straight to Internships, Early Career and About.",
           "How the board works, Data sources and Feedback are now short sections of one About page. Old links still work.",
           "Fixed several accessibility issues, including link contrast and keyboard access to the application tracker on phones.",
+        ],
+      },
+      {
+        heading: "Company pages",
+        items: [
+          "Every company with at least 10 open roles now has its own page listing its newest internships and early-career jobs, with Apply links to the employer.",
+          "A new Companies page in the footer lists them all, so you can jump straight to the employers you care about.",
         ],
       },
       {
