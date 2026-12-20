@@ -32,7 +32,7 @@ import { createScreeningTracker } from "../lib/ingestion/screening";
 import { buildListingChanges, confirmBoardClosures, formatListingChangesSummary } from "../lib/ingestion/listing-changes";
 import { createListingChangeEvidence } from "../lib/ingestion/listing-change-evidence";
 import { completeBoardHistory } from "../lib/ingestion/board-history";
-import { assessCoverage, assertCoverageSafe } from "../lib/ingestion/coverage-guard";
+import { assessCoverage, assertCoverageSafe, sourceWithdrawals } from "../lib/ingestion/coverage-guard";
 import { buildReviewedEmployerCoverage } from "../lib/ingestion/reviewed-employer-coverage";
 import { permissionHeldSourceNames } from "../lib/ingestion/source-permissions";
 import { admitWithCurrentEmployerEvidence, continuityMatcher, type EmployerContinuity } from "../lib/ingestion/employer-continuity";
@@ -505,6 +505,7 @@ async function main() {
       if (currentBoard) return currentBoard.liveIdentities.has(jobIdentity(prior.applyUrl) ?? "") ? null : "absent";
       return boardRegistry.some(record => record.status === "failed" && record.provider === board.provider && record.key.toLowerCase() === board.key.toLowerCase()) ? "unavailable" : null;
     },
+    withdrawnBySource: sourceWithdrawals(candidates, sourceDiagnostics),
     evidenceFor: createListingChangeEvidence({ startedAt, generatedAt: snapshot.generatedAt, listingHealth,
       recoveryDenials: recentRecoveryDenials(previousJobs.map(job => ({company: job.company, url: job.applyUrl})), recoveryState ?? {}, observationTime),
       workdayChecks, boardRegistry, boardResults, sourceDiagnostics, retired, screeningFor: screening.decisionsFor }),

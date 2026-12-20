@@ -53,6 +53,11 @@ share their request. Workday host pauses apply to generic, scoped and original
 link recovery checks as well as the main collector. A new 401/403/429 stops
 queued secondary requests to that host and preserves the pause for later runs.
 
+A feed that loads normally but no longer lists an employer at all has withdrawn
+that employer; its jobs are recorded as `withdrawn-by-source` and do not count
+as unexplained (December 19, 2026). Failed or empty feeds and large drops still
+block.
+
 Inspect the `blocked-coverage` artifact for proposed removals, provider failures,
 verification totals and scoped queue progress. Confirm that the failure-state
 commit contains only the observation files. Recovery is complete only after a
