@@ -58,6 +58,22 @@ that employer; its jobs are recorded as `withdrawn-by-source` and do not count
 as unexplained (December 19, 2026). Failed or empty feeds and large drops still
 block.
 
+When the guard would still block, the refresh first tries containment
+(December 19, 2026, `planContainment` in `lib/ingestion/coverage-guard.ts`). It
+sets aside the employers with the most unexplained removals, up to three, and
+the rest of the board must then pass the unchanged guard on its own. A set-aside
+employer's last good listings stay live for 72 hours after their last positive
+verification, then leave the board unless a source lists them again; held or
+already-stale listings are not put back. Containment is refused, and the run
+blocks as before, when the loss needs more than three employers to explain or
+the set-aside employers held more than 15% of the prior board. Failed or empty
+sources keep using last-known-good recovery and outage holds. A contained run
+publishes, records the employers under `coverage.containment` in
+`data/refresh-report.json`, and opens one "Refresh alert: holding back ..." issue
+(one notification). Later refreshes edit it silently, and it closes itself on
+the first refresh with nothing set aside. A run that still blocks keeps failing
+and GitHub still sends its usual failure email for each failed run.
+
 Inspect the `blocked-coverage` artifact for proposed removals, provider failures,
 verification totals and scoped queue progress. Confirm that the failure-state
 commit contains only the observation files. Recovery is complete only after a

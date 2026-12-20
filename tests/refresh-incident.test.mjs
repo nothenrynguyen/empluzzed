@@ -38,3 +38,26 @@ test("refresh incident opens on failure, updates without comments, closes on any
 test("a successful run with missing diagnostics cannot close an incident", async () => {
   await assert.rejects(updateRefreshIncident({ conclusion: "success" }), /Missing current refresh diagnostics/);
 });
+
+test("a set-aside employer opens one alert issue, edits it silently and closes it once cleared", async () => {
+  const issues = [], calls = [];
+  const github = { paginate: async () => issues.filter(issue => issue.state !== "closed"), rest: { issues: {
+    listForRepo: () => {}, create: async data => { calls.push(["create", data]); issues.push({ number: issues.length + 1, state: "open", ...data }); },
+    update: async data => { calls.push(["update", data]); Object.assign(issues.find(issue => issue.number === data.issue_number), data); },
+  } } };
+  const containment = [{ key: "mutual", company: "Mutual", unexplained: 98, restored: 98, liveUntil: "2026-12-21T20:00:00.000Z" }];
+  const run = coverage => updateRefreshIncident({ github, context, conclusion: "success",
+    report: { ...degraded.report, coverage: { collections: [], containment: coverage } }, changes: degraded.changes });
+  await run(containment);
+  await run(containment);
+  await updateRefreshIncident({ github, context, conclusion: "failure", report: null, changes: null });
+  const alerts = calls.filter(([, data]) => (data.body ?? issues.find(issue => issue.number === data.issue_number)?.body)?.includes("coverage-containment"));
+  assert.equal(alerts.filter(([method]) => method === "create").length, 1);
+  assert.match(alerts[0][1].title, /holding back Mutual/);
+  assert.match(alerts[0][1].body, /Dec 21, 12:00 PM PST/);
+  assert.equal(calls.some(([method, data]) => method === "create" && /publication failed/.test(data.title)), true);
+  await run([]);
+  const alert = issues.find(issue => issue.body.includes("coverage-containment"));
+  assert.equal(alert.state, "closed");
+  assert.equal(issues.find(issue => /publication failed/.test(issue.title)).state, "closed");
+});

@@ -74,7 +74,7 @@ export type CandidateLoadResult = {
 
 export type RefreshReport = {
   listingChanges?: { path: string; reconciliation: ReturnType<typeof import("./listing-changes").buildListingChanges>["reconciliation"]; categoryCounts: Record<string, number> };
-  coverage?: { boards: { discovered: number; retained: number }; collections: ReturnType<typeof import("./coverage-guard").assessCoverage> };
+  coverage?: { boards: { discovered: number; retained: number }; collections: ReturnType<typeof import("./coverage-guard").assessCoverage>; containment?: import("./coverage-guard").ContainmentPlan["employers"] };
   version: 1;
   startedAt: string;
   completedAt: string;
