@@ -41,7 +41,7 @@ function diagnose(reason: RemovalReason, evidence?: ListingChangeEvidence) {
   return { category, explanation, nextAction, requiresInvestigation: ["verification-pending", "source-unavailable", "unresolved"].includes(category) };
 }
 
-export type RemovalReason = ScreeningReason | "source-permission" | "application-unavailable" | "deduplicated" | "employer-board-unavailable" | "absent-from-employer-board" | "not-returned-by-sources" | "reason-unavailable";
+export type RemovalReason = ScreeningReason | "source-permission" | "application-unavailable" | "deduplicated" | "employer-board-unavailable" | "absent-from-employer-board" | "withdrawn-by-source" | "not-returned-by-sources" | "reason-unavailable";
 
 export function buildListingChanges(input: {
   generatedAt: string;
@@ -53,6 +53,8 @@ export function buildListingChanges(input: {
   candidateUrls: Iterable<string>;
   outcomeFor: (url: string) => ScreeningReason | "application-unavailable" | "source-permission" | undefined;
   boardState: (job: PublicJob) => "unavailable" | "absent" | null;
+  /** True when every source that listed the job loaded normally this run but no longer lists its employer at all. */
+  withdrawnBySource?: (job: PublicJob) => boolean;
   evidenceFor?: (job: PublicJob) => ListingChangeEvidence;
 }) {
   const identityFor = opportunityIdentity;
@@ -74,7 +76,7 @@ export function buildListingChanges(input: {
     // not inferred merely from a matching title or an absent source row.
     const reason: RemovalReason = accepted.has(identity) ? "deduplicated" : input.outcomeFor(job.applyUrl)
       ?? (board === "unavailable" ? "employer-board-unavailable" : board === "absent" ? "absent-from-employer-board"
-        : !candidates.has(identity) ? "not-returned-by-sources" : "reason-unavailable");
+        : !candidates.has(identity) ? (input.withdrawnBySource?.(job) ? "withdrawn-by-source" : "not-returned-by-sources") : "reason-unavailable");
     counts[reason] = (counts[reason] ?? 0) + 1;
     return { id: job.id, company: job.company, title: job.title, applyUrl: job.applyUrl, reason };
   });

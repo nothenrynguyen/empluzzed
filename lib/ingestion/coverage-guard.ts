@@ -4,6 +4,27 @@ import type { buildListingChanges } from "./listing-changes";
 import { workdayOpportunityIdentity } from "../workday-identity";
 import { smartRecruitersOpportunityIdentity } from "../smartrecruiters";
 
+/**
+ * A feed that loaded normally but no longer lists an employer at all has
+ * withdrawn that employer (for example Dreamwork dropping all 98 Northwestern
+ * Mutual rows on December 18, 2026). That is the feed's own decision, not an
+ * outage or a parser break, so it should not block the whole refresh. A job
+ * qualifies only when every source that listed it loaded with rows this run
+ * and none of them returns any row for the same employer.
+ */
+export function sourceWithdrawals(
+  candidates: { source: string; company: string }[],
+  diagnostics: { name: string; status: string; rows?: number | null; outcome?: string | null }[],
+) {
+  const key = (source: string, company: string) => `${source}\u0000${company.trim().toLowerCase()}`;
+  const listed = new Set(candidates.map(row => key(row.source, row.company)));
+  const healthy = new Set(diagnostics.filter(row => row.status === "ok" && (row.rows ?? 0) > 0 && (!row.outcome || row.outcome === "healthy")).map(row => row.name));
+  return (job: PublicJob) => {
+    const sources = job.sources ?? [];
+    return sources.length > 0 && sources.every(source => healthy.has(source) && !listed.has(key(source, job.company)));
+  };
+}
+
 export function assessCoverage(previous: PublicJob[], current: PublicJob[], changes: ReturnType<typeof buildListingChanges>) {
   return (["internships", "fulltime"] as const).map(collection => {
     const prior = previous.filter(job => isInCollection(job, collection));

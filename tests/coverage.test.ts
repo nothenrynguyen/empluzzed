@@ -8,7 +8,7 @@ import { employerBoardIdentity } from "../lib/ingestion/reviewed-employer-covera
 import { currentAtsExperienceConflict } from "../lib/ingestion/ats-eligibility";
 import { createSourceListingVerifier } from "../lib/ingestion/source-verification";
 import { selectRefreshBoards, completeBoardHistory, MAX_RETAINED_BOARDS, MAX_REFRESH_BOARDS } from "../lib/ingestion/board-history";
-import { assessCoverage, assertCoverageSafe } from "../lib/ingestion/coverage-guard";
+import { assessCoverage, assertCoverageSafe, sourceWithdrawals } from "../lib/ingestion/coverage-guard";
 import { buildListingChanges, formatListingChangesSummary } from "../lib/ingestion/listing-changes";
 import { createListingChangeEvidence } from "../lib/ingestion/listing-change-evidence";
 import { createScreeningTracker } from "../lib/ingestion/screening";
@@ -335,6 +335,30 @@ test("coverage guard blocks unexplained removals by collection, even if addition
   assert.equal(assessCoverage(jobs, [], closed)[1].largeDrop, true);
   const policy = {...changes, removed: changes.removed.map(j => ({...j, reason: "pendingVerification" as const}))};
   assert.throws(() => assertCoverageSafe(assessCoverage(jobs, [], policy)));
+});
+
+test("a healthy feed withdrawing one employer is explained, but outages and partial withdrawals still block", () => {
+  const prior = (i: number, company: string, sources = ["Feed A"]) => ({ id: `${company}${i}`, company, title: "Financial Representative Intern", category: "Internship", sources, applyUrl: `https://example.com/${company}/${i}` } as PublicJob);
+  const withdrawn = Array.from({ length: 40 }, (_, i) => prior(i, "Mutual"));
+  const kept = Array.from({ length: 60 }, (_, i) => prior(i, "Other"));
+  const jobs = [...withdrawn, ...kept];
+  const candidates = kept.map(job => ({ source: "Feed A", company: job.company, applyUrl: job.applyUrl }));
+  const build = (diagnostics: Parameters<typeof sourceWithdrawals>[1], rows = candidates) => buildListingChanges({ generatedAt: now.toISOString(), previousGeneratedAt: null, previous: jobs, current: kept,
+    acceptedBeforeDedup: kept, candidateUrls: rows.map(row => row.applyUrl), outcomeFor: () => undefined, boardState: () => null,
+    withdrawnBySource: sourceWithdrawals(rows, diagnostics) });
+  const healthy = build([{ name: "Feed A", status: "ok", rows: 60 }]);
+  assert.equal(healthy.counts["withdrawn-by-source"], 40);
+  assert.doesNotThrow(() => assertCoverageSafe(assessCoverage(jobs, kept, healthy)));
+  // A failed or empty feed is an outage, not a withdrawal.
+  for (const diagnostics of [[{ name: "Feed A", status: "failed", rows: 0 }], [{ name: "Feed A", status: "ok", rows: 0 }], []])
+    assert.throws(() => assertCoverageSafe(assessCoverage(jobs, kept, build(diagnostics))), /Refusing unexplained/);
+  // The feed still lists the employer, so the missing rows stay unexplained.
+  const partial = build([{ name: "Feed A", status: "ok", rows: 61 }], [...candidates, { source: "Feed A", company: "mutual ", applyUrl: "https://example.com/Mutual/99" }]);
+  assert.equal(partial.counts["withdrawn-by-source"], undefined);
+  assert.throws(() => assertCoverageSafe(assessCoverage(jobs, kept, partial)), /Refusing unexplained/);
+  // Every source must have withdrawn the employer.
+  const twoSources = sourceWithdrawals(candidates, [{ name: "Feed A", status: "ok", rows: 60 }]);
+  assert.equal(twoSources(prior(0, "Mutual", ["Feed A", "Feed B"])), false);
 });
 
 test("restoring employer coverage cannot reintroduce seasonal retail operations", () => {
