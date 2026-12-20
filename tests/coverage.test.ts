@@ -8,7 +8,7 @@ import { employerBoardIdentity } from "../lib/ingestion/reviewed-employer-covera
 import { currentAtsExperienceConflict } from "../lib/ingestion/ats-eligibility";
 import { createSourceListingVerifier } from "../lib/ingestion/source-verification";
 import { selectRefreshBoards, completeBoardHistory, MAX_RETAINED_BOARDS, MAX_REFRESH_BOARDS } from "../lib/ingestion/board-history";
-import { assessCoverage, assertCoverageSafe, sourceWithdrawals } from "../lib/ingestion/coverage-guard";
+import { assessCoverage, assertCoverageSafe, CONTAINMENT_LIVE_HOURS, planContainment, sourceWithdrawals } from "../lib/ingestion/coverage-guard";
 import { buildListingChanges, formatListingChangesSummary } from "../lib/ingestion/listing-changes";
 import { createListingChangeEvidence } from "../lib/ingestion/listing-change-evidence";
 import { createScreeningTracker } from "../lib/ingestion/screening";
@@ -417,4 +417,38 @@ test("collector refreshes an omitted board, still detects closure, and fails on 
     await writeFile(path.join(root, "data/board-history.json"), "{");
     await assert.rejects(loadCandidates(root, [], previous), SyntaxError);
   } finally { globalThis.fetch = original; await rm(root, { recursive: true, force: true }); }
+});
+
+test("one suspicious employer is set aside so the rest of the board still publishes, but a mass wipe still blocks", () => {
+  const recent = new Date(now.getTime() - 3600_000).toISOString();
+  const stale = new Date(now.getTime() - 80 * 3600_000).toISOString();
+  const job = (i: number, company: string, lastVerifiedAt = recent) => ({ id: `${company}${i}`, company, title: "Software Engineer Intern", category: "Internship",
+    sources: ["Feed A"], lastVerifiedAt, applyUrl: `https://example.com/${company}/${i}` } as PublicJob);
+  const suspect = [...Array.from({ length: 38 }, (_, i) => job(i, "Mutual")), job(38, "Mutual", stale), { ...job(39, "Mutual"), verification: { status: "awaiting", since: recent, lastVerifiedAt: recent, checkedAt: recent, reason: "source-unavailable", source: "Feed A" } } as PublicJob];
+  const others = Array.from({ length: 400 }, (_, i) => job(i, `Employer${i % 40}`));
+  const previous = [...suspect, ...others];
+  const changesFor = (current: PublicJob[]) => buildListingChanges({ generatedAt: now.toISOString(), previousGeneratedAt: null, previous, current,
+    acceptedBeforeDedup: current, candidateUrls: current.map(row => row.applyUrl), outcomeFor: () => undefined, boardState: () => null });
+  const changes = changesFor(others);
+  assert.throws(() => assertCoverageSafe(assessCoverage(previous, others, changes)), /Refusing unexplained/);
+  const plan = planContainment(previous, others, changes, now);
+  assert.deepEqual(plan.employers.map(row => [row.company, row.unexplained, row.restored]), [["Mutual", 40, 38]]);
+  // Stale and previously held listings are not put back on the board.
+  assert.equal(plan.restore.some(row => row.id === "Mutual38" || row.id === "Mutual39"), false);
+  assert.equal(plan.employers[0].liveUntil, new Date(Date.parse(recent) + CONTAINMENT_LIVE_HOURS * 3600_000).toISOString());
+  const published = [...others, ...plan.restore];
+  assert.doesNotThrow(() => assertCoverageSafe(assessCoverage(previous, published, changesFor(published), plan.contained)));
+  // No containment when nothing is blocked.
+  assert.equal(planContainment(previous, previous, changesFor(previous), now).employers.length, 0);
+  // Unexplained loss spread across many employers is a mass wipe.
+  const spread = others.filter((_, i) => i % 40 >= 10);
+  const wipe = changesFor(spread);
+  assert.equal(planContainment(previous, spread, wipe, now).employers.length, 0);
+  assert.throws(() => assertCoverageSafe(assessCoverage(previous, spread, wipe)), /Refusing unexplained/);
+  // One employer that is most of the board is not contained either.
+  const giant = Array.from({ length: 200 }, (_, i) => job(i, "Giant"));
+  const big = [...giant, ...others];
+  const bigChanges = buildListingChanges({ generatedAt: now.toISOString(), previousGeneratedAt: null, previous: big, current: others,
+    acceptedBeforeDedup: others, candidateUrls: others.map(row => row.applyUrl), outcomeFor: () => undefined, boardState: () => null });
+  assert.equal(planContainment(big, others, bigChanges, now).employers.length, 0);
 });

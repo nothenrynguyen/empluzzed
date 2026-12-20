@@ -32,7 +32,7 @@ import { createScreeningTracker } from "../lib/ingestion/screening";
 import { buildListingChanges, confirmBoardClosures, formatListingChangesSummary } from "../lib/ingestion/listing-changes";
 import { createListingChangeEvidence } from "../lib/ingestion/listing-change-evidence";
 import { completeBoardHistory } from "../lib/ingestion/board-history";
-import { assessCoverage, assertCoverageSafe, sourceWithdrawals } from "../lib/ingestion/coverage-guard";
+import { assessCoverage, assertCoverageSafe, planContainment, sourceWithdrawals } from "../lib/ingestion/coverage-guard";
 import { buildReviewedEmployerCoverage } from "../lib/ingestion/reviewed-employer-coverage";
 import { permissionHeldSourceNames } from "../lib/ingestion/source-permissions";
 import { admitWithCurrentEmployerEvidence, continuityMatcher, type EmployerContinuity } from "../lib/ingestion/employer-continuity";
@@ -512,6 +512,14 @@ async function main() {
   };
   let proposedChanges = buildListingChanges(changeInput);
   let awaitingVerification = buildOutageHolds(previousJobs, proposedChanges, observationTime, lastPositiveAt);
+  // One suspicious employer must not hold the whole board. Set it aside, keep
+  // its last good listings live for a bounded time, and judge the rest alone.
+  const containment = planContainment(previousJobs, [...jobs, ...awaitingVerification],
+    buildListingChanges({...changeInput, current: [...jobs, ...awaitingVerification]}), observationTime);
+  if (containment.employers.length) {
+    jobs = [...jobs, ...containment.restore].sort((a, b) => new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime());
+    console.warn(`Coverage containment: set aside ${containment.employers.map(row => `${row.company} (${row.unexplained} unexplained, ${row.restored} kept live)`).join("; ")}.`);
+  }
   const releasedCurrent = releaseConflictingAliasClaims(jobs, publishedJobIdAliases);
   const releasedHeld = releaseConflictingAliasClaims(awaitingVerification, publishedJobIdAliases);
   jobs = releasedCurrent.jobs;
@@ -552,7 +560,8 @@ async function main() {
   console.log(changeSummary);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, changeSummary);
   const coverage = { boards: boardCoverage, availability: listingChanges.availability,
-    collections: assessCoverage(previousJobs, trackedJobs, listingChanges) };
+    collections: assessCoverage(previousJobs, trackedJobs, listingChanges, containment.contained),
+    containment: containment.employers };
   const verificationBacklog = buildVerificationBacklog({ candidates,
     acceptedUrls: [...jobs, ...merged.values()].map(job => job.applyUrl), outcomeFor: screening.opportunityOutcomeFor,
     decisionsFor: screening.decisionsFor });
@@ -574,7 +583,8 @@ async function main() {
     if (!scopedUrls.has(identity) && startedAt.getTime() - Date.parse(record.checkedAt ?? record.firstSeenAt) > 30 * 86_400_000) delete scopedCache[identity];
   }
   await persistRefreshState(root, { listingHealth, scopedCache, sourceTargets,
-    workdayContinuity: updateWorkdayContinuity(workdayCache, workdayChecks, jobs, startedAt),
+    // Set-aside listings were not admitted this run, so they renew no evidence.
+    workdayContinuity: updateWorkdayContinuity(workdayCache, workdayChecks, jobs.filter(job => !containment.restore.some(row => row.id === job.id)), startedAt),
     workdaySchedule: workdaySchedule ?? {}, recoveryState: recoveryState ?? {} });
   await writeFile(`${feedStatePath}.tmp`, `${JSON.stringify(feedPolicy.state, null, 2)}\n`);
   await rename(`${feedStatePath}.tmp`, feedStatePath);
@@ -632,6 +642,8 @@ async function main() {
     dailyCoverage: { path: "data/coverage-daily.json", ...coverageDailySummary(coverageDaily, pacificDate(snapshot.generatedAt)) } }, null, 2)}\n`);
   await writeFile(listingChangesPath, `${JSON.stringify(listingChanges, null, 2)}\n`);
   if (refreshReport.status === "failed") throw new Error("All sources failed; snapshot publication blocked.");
+  if (containment.employers.length && process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,
+    `\n### Coverage containment\nPublished the rest of the board while setting aside ${containment.employers.map(row => `${row.company} (${row.unexplained} unexplained removals, ${row.restored} last good listings kept live)`).join("; ")}. One alert issue tracks this until it clears.\n`);
   if (refreshReport.status === "degraded" || awaitingVerification.length) {
     console.warn(`Refresh warning: healthy-source updates are ready; ${awaitingVerification.length} prior jobs remain held for verification.`);
     if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,
