@@ -16,7 +16,7 @@ Answer: neither reader was built. The terms fail for both, so reliability was no
 - The [iCIMS terms of use](https://www.icims.com/legal/terms-of-use/) cover icims.com and "its related domains and subdomains", and bar using "any robot, spider or other automatic device, process, or means to access the Website for any purpose".
 - Limit: they neither name nor exempt employer career portals. Those portals are icims.com subdomains, so this review treats them as covered.
 - Employers' own domains that run on iCIMS (for example careers.rivian.com) were not reviewed. Each has its own terms.
-- Permitted route: iCIMS offers a [standard XML feed for job boards](https://developer-community.icims.com/platform/services/standard-xml-feed-job-boards). A board requests access by form and gets OAuth credentials if approved. The page mentions no fee. It does not say clearly whether employers are included by default. Cost, terms and republication rights must be confirmed before use (see [cost policy](../COST_POLICY.md)).
+- Permitted route: iCIMS offers a [standard XML feed for job boards](https://developer-community.icims.com/platform/services/standard-xml-feed-job-boards). A board requests access by form and gets OAuth credentials if approved. The page mentions no fee. It does not say clearly whether employers are included by default. Cost, terms and republication rights must be confirmed before use (see [cost policy](../COST_POLICY.md)). The owner submitted the access request on December 21, 2026; iCIMS has not replied yet.
 
 ## Existing requests to these sites
 
