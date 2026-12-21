@@ -18,7 +18,7 @@ export const updates: MonthlyUpdate[] = [
     date: "2026-12",
     label: "December 2026",
     title: "Clearer categories and more roles",
-    description: "Added company pages, a one-click switch between boards and two Business tabs, folded four info pages into About, redesigned Cards as a grid and improved role matching.",
+    description: "Added company pages, a Since last visit view, a one-click switch between boards and two Business tabs, folded four info pages into About and improved role matching.",
     intro: "December started with two goals: make it easier to find business roles, and stop good internships from slipping through role matching.",
     sections: [
       {
@@ -42,6 +42,7 @@ export const updates: MonthlyUpdate[] = [
           "The switch is now a slider that swaps the listings in place. Your search and filters stay put, and the other board loads in the background so switching is instant.",
           "The board header is slimmer: New today and This week sit beside the board switch, and the hidden-companies link only appears once you hide a company.",
           "Saved jobs and the Applications tracker are gone. Almost nobody used them, so the board and top bar are simpler without them.",
+          "When you come back, a Since last visit button shows how many roles joined the board since your last visit and marks them New. It is remembered in your browser only, with no account.",
           "The top bar now links straight to Internships, Early Career and About.",
           "How the board works, Data sources and Feedback are now short sections of one About page. Old links still work.",
           "Fixed several accessibility issues, including link contrast and keyboard access to the application tracker on phones.",
