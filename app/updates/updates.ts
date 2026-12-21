@@ -18,7 +18,7 @@ export const updates: MonthlyUpdate[] = [
     date: "2026-12",
     label: "December 2026",
     title: "Clearer categories and more roles",
-    description: "Added company pages, a Since last visit view, a one-click switch between boards and two Business tabs, folded four info pages into About and improved role matching.",
+    description: "Added company pages, a Since last visit view, a one-click switch between boards and two Business tabs, folded four info pages into About and passed 10,000 live jobs.",
     intro: "December started with two goals: make it easier to find business roles, and stop good internships from slipping through role matching.",
     sections: [
       {
@@ -60,6 +60,7 @@ export const updates: MonthlyUpdate[] = [
         items: [
           "Role matching now recognizes AI, research, IT, security and consulting internships whose titles it used to miss.",
           "More listings are matched to a reviewed employer, so they can link straight to the company's own posting.",
+          "The board passed 10,000 live jobs on December 21, after we started reading more employer job boards and fixed job numbers and locations that used to hide openings.",
         ],
       },
       {
