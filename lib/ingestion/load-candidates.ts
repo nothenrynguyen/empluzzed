@@ -8,7 +8,7 @@ import { enrichEmployerMirrors, type MirrorState } from "./employer-mirrors";
 import { enrichPublicCareerIndex, publicIndexEvidenceAt, publicIndexRecoveryRows, type PublicIndexState } from "./public-career-index";
 import { resolveSourceRedirects, applyVerifiedRedirects, reviewedBoardCompanies, sourceRedirectBudget, type RedirectState } from "./source-redirects";
 import path from "node:path";
-import { createAtsBoard, discoverAtsBoard, fetchAtsBoard, isEarlyCareerTitle, type AtsBoardSeed } from "../ats-boards";
+import { createAtsBoard, discoverAtsBoard, fetchAtsBoard, isEarlyCareerTitle, PAGED_ATS_PROVIDERS, type AtsBoardSeed } from "../ats-boards";
 import { applyMicrosoftCareersPosting, fetchMicrosoftCareersPosting, parseMicrosoftCareersJobUrl } from "../microsoft-careers";
 import { applySmartRecruitersPosting, fetchSmartRecruitersPosting, parseSmartRecruitersJobUrl } from "../smartrecruiters";
 import type { JobSource } from "../source-catalog";
@@ -224,6 +224,14 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
   const retiredBoardIds = new Set(retired.map(board => board.id));
   const selection = selectRefreshBoards(boards.values(), history, previousJobs, new Date(), retiredBoardIds);
   const boardList = selection.boards;
+  // Paged providers (SmartRecruiters, Workable, Oracle) match feed URLs by
+  // native posting ID, so give each board the exact URLs that point to it.
+  const aliasUrls = new Map<string, Set<string>>();
+  for (const row of [...candidates, ...redirects.discovered, ...previousJobs]) {
+    const board = discoverAtsBoard(row.applyUrl, row.company, "Alias");
+    if (board && PAGED_ATS_PROVIDERS.has(board.provider)) aliasUrls.set(board.id, (aliasUrls.get(board.id) ?? new Set()).add(row.applyUrl));
+  }
+  for (const board of boardList) if (aliasUrls.has(board.id)) board.aliasUrls = [...aliasUrls.get(board.id)!];
   const settledBoardFetches = await inBatches(boardList, 12, (board) => runTimed(() => fetchAtsBoard(board)));
   const boardFetches = settledBoardFetches.map((result) => result.status === "fulfilled" ? result.value : ({ status: "rejected", reason: result.reason, durationMs: 0 } as const));
   // Retry transient failures once, after the main pass, with lower concurrency.
@@ -246,7 +254,7 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
       for (const url of result.value.ineligibleUrls ?? []) {
         if (previousIdentities.has(jobIdentity(url))) preScreened.push({ url, outcome: "role" });
       }
-      const incomplete = result.value.unverifiedIdentities?.size ?? 0;
+      const incomplete = (result.value.unverifiedIdentities?.size ?? 0) - (result.value.unlistedAliases ?? 0);
       return { id: board.id, provider: board.provider, key: board.key, company: board.company, status: "ok", rows: result.value.liveIdentities.size, retryRequests: retryCounts.has(index) ? 1 : 0, durationMs: result.durationMs,
         ...(incomplete ? {outcome: "partial" as const, message: `${incomplete} posting(s) have incomplete titles and remain unverified.`} : {}) };
     }

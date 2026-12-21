@@ -1,14 +1,14 @@
 import type { PublicJob } from "../jobs";
 import { jobIdentity, opportunityIdentity } from "../source-normalization";
 import { getJobLocationMetadata } from "../job-location-policy";
-import { createAtsBoard, discoverAtsBoard, type AtsBoardResult } from "../ats-boards";
+import { createAtsBoard, discoverAtsBoard, type AtsBoardResult, type AtsProvider } from "../ats-boards";
 import type { BoardRefreshDiagnostic } from "./types";
 
 export function boardRecoveryPolicy(records: BoardRefreshDiagnostic[], results: Map<string, AtsBoardResult>) {
   const failed = new Set(records.filter(board => board.status === "failed" && board.provider !== "workday" && !/^(?:404|410)\b/.test(board.message ?? ""))
-    .map(board => board.id ?? createAtsBoard({ ...board, provider: board.provider as "greenhouse" | "lever" | "ashby" }).id));
+    .map(board => board.id ?? createAtsBoard({ ...board, provider: board.provider as AtsProvider }).id));
   const permanent = new Set(records.filter(board => board.status === "failed" && board.provider !== "workday" && /^(?:404|410)\b/.test(board.message ?? ""))
-    .map(board => board.id ?? createAtsBoard({ ...board, provider: board.provider as "greenhouse" | "lever" | "ashby" }).id));
+    .map(board => board.id ?? createAtsBoard({ ...board, provider: board.provider as AtsProvider }).id));
   return {
     hasFailures: failed.size > 0,
     mayRecover(job: PublicJob, failedSources: Set<string>) {

@@ -11,13 +11,17 @@ const RETENTION_MS = 90 * 86_400_000;
 // toward the old limit, which fails the whole refresh. Board fetches took about 54 seconds of a
 // 2 to 3 minute run for 972 boards (12 at a time), so 1,500 boards adds well under a minute
 // against the 15-minute job timeout.
-export const MAX_RETAINED_BOARDS = 700;
-export const MAX_REFRESH_BOARDS = 1_500;
+// Raised again December 21, 2026 (C5/C10, owner-approved batch increase) to 900 and 2,000: the
+// December 20 refresh read 1,094 boards in about 40 seconds of wall time (485 request-seconds,
+// 12 at a time) inside a 150-second run, and SmartRecruiters, Workable and Oracle boards plus
+// 50-board weekly batches would reach the old 90% warning within weeks.
+export const MAX_RETAINED_BOARDS = 900;
+export const MAX_REFRESH_BOARDS = 2_000;
 /** Share of a limit at which each refresh warns, so the limits are reviewed before they fail a run. */
 export const BOARD_BUDGET_WARNING_SHARE = 0.9;
 
 function restore(record: KnownBoard): AtsBoard {
-  if (!["greenhouse", "lever", "ashby"].includes(record.provider) || !record.key?.trim() || !record.company?.trim()
+  if (!["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "oracle"].includes(record.provider) || !record.key?.trim() || !record.company?.trim()
     || !Number.isFinite(Date.parse(record.lastDiscoveredAt))
     || (record.lastHealthyAt !== undefined && !Number.isFinite(Date.parse(record.lastHealthyAt)))) throw new Error("Invalid employer board history");
   const board = createAtsBoard(record, "Retained ATS");
