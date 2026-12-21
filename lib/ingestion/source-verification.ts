@@ -1,7 +1,7 @@
-import { discoverAtsBoard, fetchAtsBoard, type AtsBoard, type AtsBoardResult } from "../ats-boards";
+import { boardListsPosting, discoverAtsBoard, fetchAtsBoard, type AtsBoard, type AtsBoardResult } from "../ats-boards";
 import { workdayRequisitionIdentity } from "../job-dedup";
 import type { PublicJob } from "../jobs";
-import { jobIdentity, type CandidateJob } from "../source-normalization";
+import type { CandidateJob } from "../source-normalization";
 import type { JobSource } from "../source-catalog";
 import { parseSmartRecruitersJobUrl } from "../smartrecruiters";
 import { sourceReviewHoldIdentity } from "./source-review-holds";
@@ -59,14 +59,14 @@ export function sourceListingIsAllowed(url: string, targets: SourceVerificationT
 }
 
 export function createSourceListingVerifier(options: {
-  boardResults?: Map<string, Pick<AtsBoardResult, "liveIdentities">>;
-  fetchBoard?: (board: AtsBoard) => Promise<Pick<AtsBoardResult, "liveIdentities">>;
+  boardResults?: Map<string, Pick<AtsBoardResult, "liveIdentities" | "livePostingKeys">>;
+  fetchBoard?: (board: AtsBoard) => Promise<Pick<AtsBoardResult, "liveIdentities" | "livePostingKeys">>;
   fetchImpl?: typeof fetch;
 } = {}) {
   const boardResults = options.boardResults ?? new Map();
   const fetchBoard = options.fetchBoard ?? fetchAtsBoard;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const boards = new Map<string, Promise<Pick<AtsBoardResult, "liveIdentities">>>();
+  const boards = new Map<string, Promise<Pick<AtsBoardResult, "liveIdentities" | "livePostingKeys">>>();
   return async (value: string): Promise<boolean> => {
     try {
       const url = new URL(value);
@@ -84,7 +84,9 @@ export function createSourceListingVerifier(options: {
           && typeof info.jobReqId === "string" && info.jobReqId.toLowerCase() === requisition;
       }
       const board = discoverAtsBoard(value, "Source verification", "Source verification");
-      if (board) {
+      // Without a current whole-board result, an exact SmartRecruiters posting
+      // is cheaper to confirm through its own public posting endpoint below.
+      if (board && (board.provider !== "smartrecruiters" || boardResults.has(board.id))) {
         let result = boardResults.get(board.id);
         // A failed whole-board request is inconclusive. Greenhouse also has a
         // job-specific endpoint, which can confirm the exact vacancy directly.
@@ -100,8 +102,7 @@ export function createSourceListingVerifier(options: {
           if (!boards.has(board.id)) boards.set(board.id, fetchBoard(board));
           result = await boards.get(board.id)!;
         }
-        const identity = jobIdentity(value);
-        return !!identity && result.liveIdentities.has(identity);
+        return boardListsPosting(result, value);
       }
       const posting = parseSmartRecruitersJobUrl(value);
       if (!posting) return false;

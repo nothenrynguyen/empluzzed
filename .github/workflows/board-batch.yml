@@ -6,7 +6,7 @@ on:
       size:
         description: Boards to add
         required: false
-        default: "25"
+        default: "50"
   schedule:
     - cron: "0 8 * * 1"
       timezone: "America/Los_Angeles"
@@ -35,7 +35,7 @@ jobs:
         id: batch
         run: |
           mkdir -p .cache
-          node scripts/board-batch.mjs --size=${{ inputs.size || '25' }} --out=.cache/board-batch.md
+          node scripts/board-batch.mjs --size=${{ inputs.size || '50' }} --out=.cache/board-batch.md
       - name: Push the batch branch
         if: steps.batch.outputs.changed == 'true'
         id: branch

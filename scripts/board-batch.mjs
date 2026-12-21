@@ -1,18 +1,20 @@
-// Weekly board batch (ROADMAP C5): pick the next public Greenhouse, Lever and
-// Ashby boards that held feed rows already point to, check each one answers
+// Weekly board batch (ROADMAP C5): pick the next public Greenhouse, Lever,
+// Ashby, SmartRecruiters, Workable and Oracle Recruiting Cloud boards that held feed rows already point to, check each one answers
 // with open postings, and drop pinned boards that have been down for 14 days.
 // Pinning makes the employer trusted, so the result is a branch for the owner
 // to review and merge, never a direct change to main.
 //
 // Dependency-free so it runs and tests without `npm ci`.
-// Usage: node scripts/board-batch.mjs [--size=25] [--dry-run]
+// Usage: node scripts/board-batch.mjs [--size=50] [--dry-run]
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const BATCH_SIZE = 25;
+// Raised from 25 on December 21, 2026 (owner-approved): 1,094 of the 1,500
+// board slots were in use and held rows still pointed to hundreds more boards.
+export const BATCH_SIZE = 50;
 export const DOWN_DAYS = 14;
-const MAX_PROBES = 75;
+const MAX_PROBES = 150;
 const DAY = 86_400_000;
 
 // Rows held for these reasons are not about the employer, so a board behind
@@ -23,7 +25,13 @@ const AGENCY = /staffing|recruit(?:ing|ment|ers)?\b|talent (?:solutions|partners
 const AGENCY_KEY = /staffing|recruitingportal|recruitment|talentsolutions/i;
 const UUID_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const ORACLE_HOST = /^[a-z0-9-]+\.fa\.[a-z0-9]+\.oraclecloud\.com$/;
+
 export function boardId(board) {
+  if (board.provider === "oracle") {
+    const [host, site] = board.key.split("/");
+    return `oracle:${host}:${site.toLowerCase()}`;
+  }
   return board.provider === "lever" ? `lever:api.lever.co:${board.key.toLowerCase()}` : `${board.provider}:${board.key.toLowerCase()}`;
 }
 
@@ -31,6 +39,12 @@ export function boardEndpoint(board) {
   const key = encodeURIComponent(board.key);
   if (board.provider === "greenhouse") return `https://boards-api.greenhouse.io/v1/boards/${key}/jobs`;
   if (board.provider === "lever") return `https://api.lever.co/v0/postings/${key}?mode=json&limit=1000`;
+  if (board.provider === "smartrecruiters") return `https://api.smartrecruiters.com/v1/companies/${key}/postings?limit=1`;
+  if (board.provider === "workable") return `https://apply.workable.com/api/v1/widget/accounts/${key}`;
+  if (board.provider === "oracle") {
+    const [host, site] = board.key.split("/");
+    return `https://${host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&finder=findReqs;siteNumber=${encodeURIComponent(site)},limit=1,offset=0`;
+  }
   return `https://api.ashbyhq.com/posting-api/job-board/${key}`;
 }
 
@@ -38,6 +52,19 @@ export function boardEndpoint(board) {
 export function boardFromUrl(value) {
   let url;
   try { url = new URL(value); } catch { return null; }
+  if (url.protocol !== "https:" && /smartrecruiters|workable|oraclecloud/i.test(url.hostname)) return null;
+  if (url.hostname === "jobs.smartrecruiters.com") {
+    const [key, posting, ...rest] = url.pathname.split("/").filter(Boolean);
+    return key && !rest.length && /^\d+(?:-|$)/.test(posting ?? "") && /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(key) ? { provider: "smartrecruiters", key } : null;
+  }
+  if (url.hostname === "apply.workable.com") {
+    const match = url.pathname.match(/^\/([a-z0-9][a-z0-9-]{0,80})\/j\/[0-9a-z]{6,12}(?:\/(?:apply)?)?\/?$/i);
+    return match && !["api", "j"].includes(match[1].toLowerCase()) ? { provider: "workable", key: match[1] } : null;
+  }
+  if (ORACLE_HOST.test(url.hostname)) {
+    const match = url.pathname.match(/^\/hcmUI\/CandidateExperience\/[a-z]{2}(?:-[a-z]{2})?\/sites\/([A-Za-z0-9_-]{1,40})\/job\/[A-Za-z0-9_-]{1,40}\/?$/i);
+    return match ? { provider: "oracle", key: `${url.hostname}/${match[1]}` } : null;
+  }
   const [encoded] = url.pathname.split("/").filter(Boolean);
   if (!encoded || encoded === "embed") return null;
   let key;
@@ -86,6 +113,8 @@ export function downPinnedBoards({ pinned, boardHistory, boardRecords, now }) {
 
 function postingCount(provider, body) {
   if (provider === "lever") return Array.isArray(body) ? body.length : null;
+  if (provider === "smartrecruiters") return typeof body?.totalFound === "number" ? body.totalFound : null;
+  if (provider === "oracle") return typeof body?.items?.[0]?.TotalJobsCount === "number" ? body.items[0].TotalJobsCount : null;
   return Array.isArray(body?.jobs) ? body.jobs.length : null;
 }
 
@@ -136,7 +165,7 @@ export function batchSummary({ accepted, rejected, down, remaining }) {
   if (accepted.length) {
     lines.push("## New boards");
     lines.push("");
-    lines.push("Each is a Greenhouse, Lever or Ashby board that held feed rows already point to but the refresh does not read, and each answered with open postings when this batch ran.");
+    lines.push("Each is a Greenhouse, Lever, Ashby, SmartRecruiters, Workable or Oracle Recruiting Cloud board that held feed rows already point to but the refresh does not read, and each answered with open postings when this batch ran.");
     lines.push("");
     for (const board of accepted) lines.push(`- ${board.company} (\`${board.id}\`): ${board.heldRows} held row${board.heldRows === 1 ? "" : "s"}, ${board.openRoles} open roles before screening`);
     lines.push("");
