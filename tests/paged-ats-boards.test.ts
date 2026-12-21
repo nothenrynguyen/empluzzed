@@ -82,14 +82,23 @@ test("a SmartRecruiters board pages through US and Canada postings and confirms 
   assert.deepEqual(result.jobs.map(job => job.title).sort(), ["Civil Engineering Co-op", "Highway Design Engineering Intern", "Structural Engineer I"]);
 });
 
-test("paged boards fail instead of returning a partial list that would read as closures", async () => {
-  const sr = createAtsBoard({ provider: "smartrecruiters", key: "Big", company: "Big" });
-  const full = Array.from({ length: 100 }, (_, index) => ({ id: String(744000000000000 + index), name: "Analyst" }));
-  await withFetch(() => ({ totalFound: 1_000_000, content: full }), async () => {
-    await assert.rejects(fetchAtsBoard(sr, now), new RegExp(`more than ${MAX_BOARD_PAGES} pages`));
+test("a partial paged list keeps what it read and never turns unlisted feed URLs into closures", async () => {
+  const feedUrl = "https://jobs.smartrecruiters.com/Big/744999999999999";
+  const sr = { ...createAtsBoard({ provider: "smartrecruiters", key: "Big", company: "Big" }), aliasUrls: [feedUrl] };
+  let page = 0;
+  await withFetch(() => ({ totalFound: 1_000_000, content: Array.from({ length: 100 }, (_, index) => ({ id: String(744000000000000 + page++ * 100 + index), name: "Analyst" })) }), async requests => {
+    const result = await fetchAtsBoard(sr, now);
+    assert.equal(requests.length, MAX_BOARD_PAGES);
+    assert.match(result.incomplete ?? "", new RegExp(`Stopped after ${MAX_BOARD_PAGES} pages`));
+    assert.equal(result.liveIdentities.size, MAX_BOARD_PAGES * 100);
+    assert.equal(result.unverifiedIdentities?.has(jobIdentity(feedUrl)!), true);
   });
-  await withFetch(() => ({ totalFound: 5, content: [] }), async () => {
-    await assert.rejects(fetchAtsBoard(sr, now), /ended before its stated total/);
+  // Seen live on large Oracle sites: the list stops before its stated total.
+  const oracle = createAtsBoard({ provider: "oracle", key: "edix.fa.us2.oraclecloud.com/CX_1", company: "Example" });
+  await withFetch(url => ({ items: [{ TotalJobsCount: 5, requisitionList: url.includes("offset=0") ? [{ Id: "1", Title: "Finance Intern", PrimaryLocation: "Chicago, IL, United States" }] : [] }] }), async () => {
+    const result = await fetchAtsBoard(oracle, now);
+    assert.equal(result.jobs.length, 1);
+    assert.equal(result.incomplete, "The list ended at 1 of 5 stated postings.");
   });
   for (const [provider, key] of [["smartrecruiters", "Example"], ["workable", "example"], ["oracle", "edix.fa.us2.oraclecloud.com/CX_1"]] as const) {
     const board = createAtsBoard({ provider, key, company: "Example" });
@@ -98,8 +107,9 @@ test("paged boards fail instead of returning a partial list that would read as c
       : provider === "workable" ? { jobs: [{ title: "Intern" }] } : { items: [{ TotalJobsCount: 1, requisitionList: [{ Title: "Intern" }] }] };
     await withFetch(() => malformed, async () => assert.rejects(fetchAtsBoard(board, now), /missing job title or URL/));
   }
+  const plain = createAtsBoard({ provider: "smartrecruiters", key: "Big", company: "Big" });
   await withFetch(() => new Response("busy", { status: 503, statusText: "Service Unavailable" }), async () => {
-    await assert.rejects(fetchAtsBoard(sr, now), /^Error: 503/);
+    await assert.rejects(fetchAtsBoard(plain, now), /^Error: 503/);
   });
 });
 

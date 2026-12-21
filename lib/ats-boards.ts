@@ -83,6 +83,8 @@ export type AtsBoardResult = {
   /** Native posting keys for paged providers; see {@link boardListsPosting}. */
   livePostingKeys?: Set<string>;
   unverifiedIdentities?: Set<string>;
+  /** Why a paged board's list is partial (page ceiling or a short list). */
+  incomplete?: string;
   /** Feed URLs for this board whose native posting ID the board does not list. */
   unlistedAliases?: number;
   ineligibleUrls?: string[];
@@ -249,8 +251,9 @@ async function getBoardJson(url: string): Promise<unknown> {
   return response.json();
 }
 
-/** Request ceiling per paged board. A larger board fails visibly instead of
- * returning a partial list, because a partial list would read as closures. */
+/** Request ceiling per paged board. A larger board keeps the postings read so
+ * far and reports itself incomplete. That is safe because a paged board never
+ * confirms a closure: feed URLs it does not list stay unverified. */
 export const MAX_BOARD_PAGES = 40;
 const SMARTRECRUITERS_COUNTRIES = ["us", "ca"] as const;
 const COUNTRY_NAMES: Record<string, string> = { us: "United States", ca: "Canada" };
@@ -267,17 +270,17 @@ function invalid(provider: AtsProvider, detail: string): never {
 // SmartRecruiters lists only public, active postings. Locations outside the
 // United States and Canada are never eligible here, so the board asks for
 // those two countries rather than paging through global employers.
-async function loadSmartRecruitersJobs(board: AtsBoard): Promise<BoardJob[]> {
+async function loadSmartRecruitersJobs(board: AtsBoard, notes: Set<string>): Promise<BoardJob[]> {
   const jobs = new Map<string, BoardJob>();
   let requests = 0;
   for (const country of SMARTRECRUITERS_COUNTRIES) {
     for (let offset = 0, total = Infinity; offset < total;) {
-      if (++requests > MAX_BOARD_PAGES) throw new Error(`smartrecruiters board too large: more than ${MAX_BOARD_PAGES} pages`);
+      if (++requests > MAX_BOARD_PAGES) { notes.add(`Stopped after ${MAX_BOARD_PAGES} pages; later postings were not read.`); break; }
       const payload = record(await getBoardJson(`${board.endpoint}?limit=100&offset=${offset}&country=${country}`));
       const rows = payload?.content;
       if (!payload || !Array.isArray(rows) || typeof payload.totalFound !== "number") invalid("smartrecruiters", "expected job records");
       total = payload.totalFound as number;
-      if (!rows.length && offset < total) throw new Error("smartrecruiters board ended before its stated total");
+      if (!rows.length && offset < total) notes.add(`The list ended at ${offset} of ${total} stated postings.`);
       if (!rows.length) break;
       for (const value of rows) {
         const row = record(value);
@@ -333,17 +336,19 @@ async function loadWorkableJobs(board: AtsBoard): Promise<BoardJob[]> {
 
 // Oracle Recruiting Cloud candidate-experience sites read this public
 // requisition finder anonymously. Pages advance by the rows actually returned.
-async function loadOracleJobs(board: AtsBoard): Promise<BoardJob[]> {
+async function loadOracleJobs(board: AtsBoard, notes: Set<string>): Promise<BoardJob[]> {
   const { host, site } = oracleBoardParts(board.key);
   const jobs = new Map<string, BoardJob>();
   for (let offset = 0, total = Infinity, requests = 0; offset < total;) {
-    if (++requests > MAX_BOARD_PAGES) throw new Error(`oracle board too large: more than ${MAX_BOARD_PAGES} pages`);
+    if (++requests > MAX_BOARD_PAGES) { notes.add(`Stopped after ${MAX_BOARD_PAGES} pages; later postings were not read.`); break; }
     const payload = record(await getBoardJson(`${board.endpoint}?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber=${encodeURIComponent(site)},limit=100,offset=${offset},sortBy=POSTING_DATES_DESC`));
     const search = Array.isArray(payload?.items) ? record(payload.items[0]) : null;
     const rows = search?.requisitionList;
     if (!search || !Array.isArray(rows) || typeof search.TotalJobsCount !== "number") invalid("oracle", "expected job records");
     total = search.TotalJobsCount as number;
-    if (!rows.length && offset < total) throw new Error("oracle board ended before its stated total");
+    // Large Oracle sites (seen live: Oracle, BNY, Emerson) stop returning rows
+    // before their stated total. Keep what was listed.
+    if (!rows.length && offset < total) notes.add(`The list ended at ${offset} of ${total} stated postings.`);
     if (!rows.length) break;
     for (const value of rows) {
       const row = record(value);
@@ -362,15 +367,16 @@ async function loadOracleJobs(board: AtsBoard): Promise<BoardJob[]> {
   return [...jobs.values()];
 }
 
-async function loadBoardJobs(board: AtsBoard): Promise<BoardJob[]> {
-  if (board.provider === "smartrecruiters") return loadSmartRecruitersJobs(board);
+async function loadBoardJobs(board: AtsBoard, notes: Set<string>): Promise<BoardJob[]> {
+  if (board.provider === "smartrecruiters") return loadSmartRecruitersJobs(board, notes);
   if (board.provider === "workable") return loadWorkableJobs(board);
-  if (board.provider === "oracle") return loadOracleJobs(board);
+  if (board.provider === "oracle") return loadOracleJobs(board, notes);
   return parseBoardJobs(board, await getBoardJson(board.endpoint));
 }
 
 export async function fetchAtsBoard(board: AtsBoard, now = new Date()): Promise<AtsBoardResult> {
-  const parsed = await loadBoardJobs(board);
+  const notes = new Set<string>();
+  const parsed = await loadBoardJobs(board, notes);
   const aliases = new Map<string, string[]>();
   for (const url of board.aliasUrls ?? []) {
     const key = postingKey(atsPostingReference(url));
@@ -432,7 +438,7 @@ export async function fetchAtsBoard(board: AtsBoard, now = new Date()): Promise<
       if (identity && !liveIdentities.has(identity) && !unverifiedIdentities.has(identity)) { unverifiedIdentities.add(identity); unlistedAliases += 1; }
     }
   }
-  return { board, jobs, liveIdentities, ...(PAGED_ATS_PROVIDERS.has(board.provider) ? { livePostingKeys, unlistedAliases } : {}), unverifiedIdentities, ineligibleUrls, experienceConflictUrls };
+  return { board, jobs, liveIdentities, ...(PAGED_ATS_PROVIDERS.has(board.provider) ? { livePostingKeys, unlistedAliases } : {}), ...(notes.size ? { incomplete: [...notes].join(" ") } : {}), unverifiedIdentities, ineligibleUrls, experienceConflictUrls };
 }
 
 /** Whether a current board result lists this exact posting, by URL identity or native posting ID. */
