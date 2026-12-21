@@ -52,7 +52,7 @@ import { isListingUnavailable, verifyListing, type ListingHealthFile } from "../
 import { classifyRoleTags, getJobRoleTags } from "../lib/role-areas";
 import type { SourceCatalog } from "../lib/source-catalog";
 import { canonicalizeUrl, jobIdentity, opportunityIdentity, normalizeDisplayText, stableJobId } from "../lib/source-normalization";
-import { reviewedWorkdaySiteMatcher } from "../lib/ingestion/reviewed-workday-sites";
+import { reviewedWorkdayDisplayName, reviewedWorkdaySiteMatcher } from "../lib/ingestion/reviewed-workday-sites";
 import type { WorkdayBoardSeed } from "../lib/workday";
 
 const employerPageEvidenceAt = (row: import("../lib/source-normalization").CandidateJob) => careerPageEvidenceAt(row) ?? mirrorEvidenceAt(row) ?? publicIndexEvidenceAt(row);
@@ -118,7 +118,9 @@ async function main() {
   const continuityData = JSON.parse(await readFile(path.join(root, "data/employer-continuity.json"), "utf8")) as EmployerContinuity;
   const hasPriorAdmission = continuityMatcher(continuityData);
   // Roadmap C9: identity from an owner-reviewed Workday career site; availability gates are unchanged.
-  const reviewedWorkdaySite = reviewedWorkdaySiteMatcher(JSON.parse(await readFile(path.join(root, "data/workday-boards.json"), "utf8")) as WorkdayBoardSeed[]);
+  const reviewedWorkdaySeeds = JSON.parse(await readFile(path.join(root, "data/workday-boards.json"), "utf8")) as WorkdayBoardSeed[];
+  const reviewedWorkdaySite = reviewedWorkdaySiteMatcher(reviewedWorkdaySeeds);
+  const workdayAliasName = reviewedWorkdayDisplayName(reviewedWorkdaySeeds);
   const continuityLive = (candidate: import("../lib/source-normalization").CandidateJob) => {
     if (!hasPriorAdmission(candidate)) return false;
     if (isRecoveryLive(candidate)) return true;
@@ -311,7 +313,7 @@ async function main() {
       });
       continue;
     }
-    const displayCompany = normalizeCompanyDisplayName(candidate.company, candidate.applyUrl);
+    const displayCompany = workdayAliasName(candidate) ?? normalizeCompanyDisplayName(candidate.company, candidate.applyUrl);
     let decision = evaluateCompanyQuality(
       { name: candidate.company, h1bApprovals: candidate.h1bApprovals, title: candidate.title, applyUrl: candidate.applyUrl },
       candidate.rawText,

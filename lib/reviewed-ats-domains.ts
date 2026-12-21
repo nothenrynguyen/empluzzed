@@ -17,6 +17,31 @@ const REVIEWED_ROUTES = [
   { host: "akunacapital.com", path: /^\/careers\/job\/\d{6,}\/?$/, key: "akunacapital", company: "Akuna Capital" },
   { host: "careers.datadoghq.com", path: /^\/detail\/\d{6,}\/?$/, key: "datadog", company: "Datadog" },
   { host: "www.asana.com", path: /^\/jobs\/apply\/\d{6,}\/?$/, key: "asana", company: "Asana" },
+  // Added December 21, 2026 from each board's own API links. Without a route here
+  // every posting on the board shares one address and only one job is kept.
+  { host: "www.equipmentshare.com", path: /^\/careers\/openings\/?$/, key: "equipmentsharecom", company: "EquipmentShare", queryId: true },
+  { host: "databricks.com", path: /^\/company\/careers\/open-positions\/job\/?$/, key: "databricks", company: "Databricks", queryId: true },
+  { host: "www.okta.com", path: /^\/company\/careers\/job-listing\/?$/, key: "okta", company: "Okta", queryId: true },
+  { host: "www.pinterestcareers.com", path: /^\/jobs\/?$/, key: "pinterest", company: "Pinterest", queryId: true },
+  { host: "ursamajor.com", path: /^\/careers\/?$/, key: "ursamajor", company: "Ursa Major", queryId: true },
+  { host: "www.neros.tech", path: /^\/role\/?$/, key: "nerostechnologies", company: "Neros Technologies", queryId: true },
+  { host: "www.tower-research.com", path: /^\/open-positions\/?$/, key: "towerresearchcapital", company: "Tower Research Capital", queryId: true },
+  { host: "www.axogeninc.com", path: /^\/about-axogen\/careers\/?$/, key: "axogen", company: "Axogen", queryId: true },
+  { host: "www.corcept.com", path: /^\/careers\/current-opportunities\/?$/, key: "corcepttherapeutics", company: "Corcept Therapeutics", queryId: true },
+  { host: "www.ls3p.com", path: /^\/openpositions\/?$/, key: "ls3p", company: "LS3P", queryId: true },
+  { host: "careers.nintendo.com", path: /^\/?$/, key: "nintendo", company: "Nintendo", queryId: true },
+  { host: "www.hourglasscosmetics.com", path: /^\/pages\/careers\/?$/, key: "hourglasscosmetics", company: "Hourglass Cosmetics", queryId: true },
+  { host: "www.workato.com", path: /^\/careers\/?$/, key: "workato", company: "Workato", queryId: true },
+  { host: "www.burns-group.com", path: /^\/careers\/current-openings\/?$/, key: "burnsengineeringinc", company: "Burns Engineering", queryId: true },
+  { host: "relaypro.com", path: /^\/careers\/?$/, key: "relaypro", company: "Relay", queryId: true },
+  { host: "www.sagesure.com", path: /^\/careers\/current-job-openings\/?$/, key: "sagesure", company: "SageSure", queryId: true },
+  { host: "prizepicks.com", path: /^\/position\/?$/, key: "prizepicks", company: "PrizePicks", queryId: true },
+  { host: "www.ue.org", path: /^\/about-ue\/careers\/job-openings\/?$/, key: "unitededucators", company: "United Educators", queryId: true },
+  { host: "www.octant.bio", path: /^\/jobs\/?$/, key: "octantbio", company: "Octant Bio", queryId: true },
+  { host: "nanopath.com", path: /^\/careers\/?$/, key: "nanopathinc", company: "Nanopath", queryId: true },
+  { host: "www.fglife.com", path: /^\/about\/careers\/intern\/apply\.html\/?$/, key: "fidelityguarantylifeinternships", company: "Fidelity & Guaranty Life", queryId: true },
+  { host: "www.fanduel.careers", path: /^\/open-positions\/?$/, key: "fanduel", company: "FanDuel", queryId: true },
+  { host: "nimble.ai", path: /^\/careers\/?$/, key: "nimblerobotics", company: "Nimble Robotics", queryId: true },
 ];
 
 // Block's current API emits HTTP links. Its employer server redirects these

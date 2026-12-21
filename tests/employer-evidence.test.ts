@@ -1,4 +1,5 @@
-import { reviewedWorkdaySiteMatcher } from "../lib/ingestion/reviewed-workday-sites";
+import { readFileSync } from "node:fs";
+import { reviewedWorkdayDisplayName, reviewedWorkdaySiteMatcher } from "../lib/ingestion/reviewed-workday-sites";
 import test from "node:test";
 import assert from "node:assert/strict";
 import trust from "../data/company-trust.json";
@@ -79,4 +80,28 @@ test("reviewed Workday career sites establish employer identity only for the mat
   assert.equal(matches({company: "Sierra Nevada Corporation", applyUrl: "https://snc.wd1.myworkdayjobs.com/SNC_External_Career_Site"}), false);
   assert.equal(matches({company: "Sierra Nevada Corporation", applyUrl: snc.replace("https:", "http:")}), false);
   assert.equal(matches({company: "Sierra Nevada Corporation", applyUrl: "not a url"}), false);
+});
+
+test("reviewed Workday aliases cover one exact spelling on one site and show the reviewed name", () => {
+  const boards = [{host: "globalhr.wd5.myworkdayjobs.com", site: "REC_RTX_Ext_Gateway", company: "RTX", aliases: ["Raytheon"]},
+    {host: "gaig.wd1.myworkdayjobs.com", site: "gaig_external", company: "Great American Insurance Group", aliases: ["Gaig"]}];
+  const matches = reviewedWorkdaySiteMatcher(boards), display = reviewedWorkdayDisplayName(boards);
+  const rtx = "https://globalhr.wd5.myworkdayjobs.com/rec_rtx_ext_gateway/job/US-CO-AURORA/Software-Engineer_01812345";
+  for (const company of ["RTX", "RTX (Raytheon)", "Raytheon"]) assert.equal(matches({company, applyUrl: rtx}), true, company);
+  assert.equal(display({company: "Raytheon", applyUrl: rtx}), "RTX");
+  assert.equal(display({company: "RTX (Raytheon)", applyUrl: rtx}), undefined);
+  assert.equal(display({company: "Gaig", applyUrl: "https://gaig.wd1.myworkdayjobs.com/gaig_external/job/Cincinnati-OH/Data-Intern_R1234"}), "Great American Insurance Group");
+  // Aliases never extend by prefix, and never apply to another site.
+  assert.equal(matches({company: "Raytheon Staffing", applyUrl: rtx}), false);
+  assert.equal(matches({company: "Gaig", applyUrl: rtx}), false);
+});
+
+test("reviewed Workday sites are unique, complete and carry no emoji names", () => {
+  const boards = JSON.parse(readFileSync("data/workday-boards.json", "utf8")) as Array<{host: string; tenant: string; site: string; company: string; aliases?: string[]}>;
+  assert.equal(new Set(boards.map(board => `${board.host}/${board.site}`.toLowerCase())).size, boards.length);
+  for (const board of boards) {
+    assert.equal(board.host.split(".")[0], board.tenant, board.host);
+    assert.doesNotMatch(board.company, /\p{Extended_Pictographic}|\p{Regional_Indicator}/u);
+    assert.ok(!board.aliases?.includes(board.company), board.company);
+  }
 });
