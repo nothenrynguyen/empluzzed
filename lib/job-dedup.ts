@@ -50,6 +50,9 @@ export function isAggregatorJobUrl(value: string): boolean {
   }
 }
 
+// Keys saved in data/source-verification-targets.json use this format, and a
+// refresh stops if a saved key no longer matches. Improve the public job
+// identity in workday-identity.ts instead of changing this pattern.
 export function workdayRequisitionIdentity(value: string): string | null {
   try {
     const url = new URL(value);

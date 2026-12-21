@@ -1,7 +1,8 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { parseMarkdownSource } from "../lib/source-parsers";
 import { canonicalizeUrl, jobIdentity } from "../lib/source-normalization";
-import { semanticJobIdentity, workdayRequisitionIdentity } from "../lib/job-dedup";
+import { semanticJobIdentity } from "../lib/job-dedup";
+import { workdayRequisition } from "../lib/workday-identity";
 import { getJobLocationMetadata } from "../lib/job-location-policy";
 import { getFreshnessRejection } from "../lib/job-freshness";
 import { classifyRoleTags } from "../lib/role-areas";
@@ -18,6 +19,12 @@ import type { JobsSnapshot } from "../lib/jobs";
 //   add --top=60 to change how many employers the Markdown summary shows.
 
 const directory = ".cache/list-gap";
+/** One requisition at one Workday employer, whichever career site lists it. */
+function workdayRequisitionIdentity(value: string): string | null {
+  const url = URL.canParse(value) ? new URL(value) : null;
+  const requisition = url && /\.myworkdayjobs\.com$/i.test(url.hostname) ? workdayRequisition(url.pathname.replace(/\/+$/, "")) : null;
+  return requisition ? `${url!.hostname.split(".")[0].toLowerCase()}:${requisition}` : null;
+}
 const RECENT_DAYS = 120;
 const offline = process.argv.includes("--offline");
 const top = Number(process.argv.find(arg => arg.startsWith("--top="))?.slice(6) ?? 40);

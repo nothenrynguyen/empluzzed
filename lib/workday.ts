@@ -9,6 +9,8 @@ export type WorkdayBoardSeed = {
   tenant: string;
   site: string;
   company: string;
+  /** Other names feeds use for this same employer on this site. Never a different brand. */
+  aliases?: string[];
   searchTerms: string[];
   maxResultsPerSearch?: number;
   prefilterEarlyCareerTitles?: boolean;
