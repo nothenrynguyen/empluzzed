@@ -59,6 +59,7 @@ In priority order. Pull the top one when Now has room.
 Ideas worth doing once Now and Next are moving. Promote one to Next with a done-when line before starting it.
 
 - **G2. Coverage gap check against community lists.** Measure which current postings popular GitHub internship and new-grad lists show that Empluzzed does not, and close the gap through permitted sources and employer boards.
+  - Measurement done (December 21, 2026, owner-approved, `npm run measure:list-gap`, [report](docs/COVERAGE_GAP_LISTS_2026-12-21.md)): 5,256 eligible postings across 1,708 employers are missing; about 1,780 sit on Workday sites we have not added, 600 on boards we read but filter, 230 on unadded Greenhouse, Lever or Ashby boards. Closing the gap is still open.
 - **G3. Shareable pages.** Per-category or per-company pages that are useful to link from Reddit, Discord and school groups.
 - Curated Workable boards and broader SmartRecruiters coverage.
 - Better company information (employee-count ranges, LinkedIn links) and review of quarantined companies.
