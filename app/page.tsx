@@ -3,12 +3,13 @@ import { LandingCollections } from "./LandingCollections";
 import { PageTransition } from "./PageTransition";
 import { SiteFooter } from "./SiteFooter";
 import { LandingHeadline } from "./LandingHeadline";
+import { sharePreview } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "empluzzed: internships and early-career jobs, verified hourly",
   description: "Free internship and early-career job board. Listings are checked against employer career sites every hour, there is no sign-up, and Apply goes straight to the employer.",
   alternates: { canonical: "/" },
-  openGraph: { title: "empluzzed", description: "Internships and early-career jobs, verified hourly. No sign-up.", url: "/", type: "website", siteName: "empluzzed" },
+  openGraph: { title: "empluzzed", description: "Internships and early-career jobs, verified hourly. No sign-up.", url: "/", ...sharePreview() },
 };
 
 export default function Home() {

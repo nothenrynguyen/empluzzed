@@ -30,6 +30,18 @@ export const MERGED_INTO_ABOUT: ReadonlyArray<{ source: string; destination: str
 
 export const NOT_INDEXED_PATHS = ["/analytics", "/applications"] as const;
 
+export type ShareImage = "internships" | "early-career" | "default";
+
+/** Fields every page's link preview shares. A page's own `openGraph` replaces the layout's, so each one spreads this in. */
+export function sharePreview(image: ShareImage = "default") {
+  const alt = {
+    internships: "empluzzed: internships, verified hourly. Free, with no sign-up.",
+    "early-career": "empluzzed: early-career jobs, verified hourly. Free, with no sign-up.",
+    default: "empluzzed: internships and early-career jobs, verified hourly. Free, with no sign-up.",
+  }[image];
+  return { type: "website" as const, siteName: "empluzzed", images: [{ url: `/share/${image}.jpg`, width: 1200, height: 630, alt }] };
+}
+
 export type SitemapEntry = { url: string; lastModified?: Date; changeFrequency: "hourly" | "daily" | "weekly" | "monthly"; priority: number };
 
 export function absoluteUrl(path: string): string {

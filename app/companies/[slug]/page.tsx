@@ -5,7 +5,7 @@ import { findCompanyPage, readCompanyPages } from "@/lib/board-snapshot-file";
 import { companyJobSummary, companyPageDescription, companyPageTitle, MAX_COMPANY_PAGE_ROWS, type CompanyJob } from "@/lib/company-pages";
 import { applyHref } from "@/lib/jobs";
 import { listingDateDisplay } from "@/lib/listing-date-display";
-import { BOARD_PAGES, type BoardType } from "@/lib/seo";
+import { BOARD_PAGES, sharePreview, type BoardType } from "@/lib/seo";
 import { displayText, getLocationDisplay } from "../../job-board/job-board-utils";
 import { SiteFooter } from "../../SiteFooter";
 
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = companyPageTitle(page);
   const description = companyPageDescription(page);
   const path = `/companies/${page.slug}`;
-  return { title, description, alternates: { canonical: path }, openGraph: { title, description, url: path, type: "website", siteName: "empluzzed" } };
+  return { title, description, alternates: { canonical: path }, openGraph: { title, description, url: path, ...sharePreview() } };
 }
 
 function JobRows({ jobs, label, board, company }: { jobs: CompanyJob[]; label: string; board: BoardType; company: string }) {
