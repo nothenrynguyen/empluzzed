@@ -5,6 +5,7 @@ import { VerificationStatus } from "./VerificationStatus";
 import { companyTierLabel } from "@/lib/company-tiers";
 import { applyHref, type PublicJob } from "@/lib/jobs";
 import {listingDateDisplay} from "@/lib/listing-date-display";
+import {isNewSince} from "@/lib/last-visit";
 import { displayText, getLinkedInUrl, getLocationDisplay, modeLabels, type ViewMode } from "./job-board-utils";
 
 const logoToken = process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN;
@@ -18,6 +19,7 @@ function ListingDate({ job, added=false, showLabel=false }: { job: PublicJob; ad
 
 type JobResultsProps = {
   addedDates?:boolean;
+  newSince?:string|null;
   activeView: ViewMode;
   exitingView: ViewMode | null;
   jobs: readonly PublicJob[];
@@ -30,6 +32,7 @@ type JobResultsProps = {
 
 export function JobResults({
   addedDates=false,
+  newSince=null,
   activeView,
   exitingView,
   jobs,
@@ -43,6 +46,7 @@ export function JobResults({
   const renderCompact = (className = "") => (
     <CompactJobView
       addedDates={addedDates}
+      newSince={newSince}
       className={className}
       jobs={jobs}
       totalJobCount={totalJobCount}
@@ -53,6 +57,7 @@ export function JobResults({
   const renderCards = (className = "") => (
     <CardJobView
       addedDates={addedDates}
+      newSince={newSince}
       className={className}
       jobs={jobs}
       totalJobCount={totalJobCount}
@@ -75,8 +80,9 @@ export function JobResults({
   );
 }
 
-function CompactJobView({ addedDates, className, jobs, totalJobCount, emptyMessage, onHideCompany }: {
+function CompactJobView({ addedDates, newSince, className, jobs, totalJobCount, emptyMessage, onHideCompany }: {
   addedDates:boolean;
+  newSince:string|null;
   className: string;
   jobs: readonly PublicJob[];
   totalJobCount: number;
@@ -102,6 +108,7 @@ function CompactJobView({ addedDates, className, jobs, totalJobCount, emptyMessa
               <div className="job-table-company" role="cell" data-label="Company">{displayText(job.company)}</div>
               <div className="job-table-title" role="cell" data-label="Position">
                 {displayText(job.title)}
+                {isNewSince(job.firstPublishedAt, newSince) ? <span className="new-badge inline-new-badge" title="Added since your last visit">New</span> : null}
                 <VerificationStatus job={job} />
                 <FederalEligibility job={job} />
               </div>
@@ -132,8 +139,9 @@ function CompactJobView({ addedDates, className, jobs, totalJobCount, emptyMessa
   );
 }
 
-function CardJobView({ addedDates, className, jobs, totalJobCount, emptyMessage, expandedJobId, onToggleExpanded, onHideCompany }: {
+function CardJobView({ addedDates, newSince, className, jobs, totalJobCount, emptyMessage, expandedJobId, onToggleExpanded, onHideCompany }: {
   addedDates:boolean;
+  newSince:string|null;
   className: string;
   jobs: readonly PublicJob[];
   totalJobCount: number;
@@ -155,7 +163,7 @@ function CardJobView({ addedDates, className, jobs, totalJobCount, emptyMessage,
             <article className="job-tile" key={job.id}>
               <div className="job-tile-top">
                 <CompanyMark company={job.company} />
-                {isNewListing(job, addedDates) ? <span className="new-badge">New</span> : null}
+                {isNewListing(job, addedDates) || isNewSince(job.firstPublishedAt, newSince) ? <span className="new-badge">New</span> : null}
                 <div className="job-tile-tools">
                   <button className="tile-icon-button" type="button" onClick={() => onToggleExpanded(job.id)} aria-expanded={isExpanded} aria-label={`Company info for ${job.company}`} title="Company info">i</button>
                   {onHideCompany ? <CompanyActions company={job.company} onHide={onHideCompany} /> : null}

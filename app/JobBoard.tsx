@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { filterJobs, getAvailableMetroOptions, getJobTerms } from "@/lib/job-board";
+import type { JobDateWindow } from "@/lib/job-date-window";
 import { formatSnapshotAge } from "@/lib/job-locations";
 import type { JobsSnapshot } from "@/lib/jobs";
 import { getJobRoleTags, getRoleSelection, getRoleTagsForFamily } from "@/lib/role-areas";
@@ -16,6 +17,7 @@ import { useBoardActivity } from "./ActivityTracking";
 import { createSnapshotPoller, SNAPSHOT_POLL_MS } from "@/lib/snapshot-polling";
 import { cachedSnapshot, pendingSnapshot, prefetchWhenIdle, rememberSnapshot } from "@/lib/snapshot-cache";
 import {useBoardPreferences} from "./useBoardPreferences";
+import {useLastVisit} from "./useLastVisit";
 import {BoardFreshnessControls} from "./job-board/BoardFreshnessControls";
 
 type JobBoardProps = {
@@ -66,7 +68,10 @@ export function JobBoard({ type, loading }: JobBoardProps) {
   const setSnapshot = useCallback((next: JobsSnapshot) => setLoadedState({ type, snapshot: next }), [type]);
   const [shownType, setShownType] = useState(type);
   const [query, setQuery] = useState("");
-  const {regions,metros,modes,terms:selectedTerms,companyTiers,dateWindow}=preferences;
+  const {regions,metros,modes,terms:selectedTerms,companyTiers,dateWindow:rememberedWindow}=preferences;
+  const lastVisit=useLastVisit(type);
+  // "Since last visit" needs a previous visit to this board; without one the board shows everything.
+  const dateWindow=rememberedWindow==='since'&&!lastVisit?'all':rememberedWindow;
   const { companies: hiddenCompanies, update: updateHiddenCompany, storageError: hiddenError } = useHiddenCompanies();
   const hiddenKeys = useMemo(() => new Set(hiddenCompanies.map((company) => company.key)), [hiddenCompanies]);
   const [hiddenCompaniesOpen, setHiddenCompaniesOpen] = useState(false);
@@ -140,8 +145,7 @@ export function JobBoard({ type, loading }: JobBoardProps) {
     () => getAvailableMetroOptions(sourceJobs, type, regions),
     [sourceJobs, type, regions],
   );
-  const jobs = useMemo(
-    () => filterJobs(sourceJobs, {
+  const filterFor = useCallback((range: JobDateWindow) => filterJobs(sourceJobs, {
       type,
       roleSelection,
       query,
@@ -150,10 +154,16 @@ export function JobBoard({ type, loading }: JobBoardProps) {
       modes,
       terms: selectedTerms,
       companyTiers: roleSelection.family === "engineering" ? [] : companyTiers,
-      dateWindow,
+      dateWindow: range,
       now,
+      since: lastVisit,
     }).filter((job) => !hiddenKeys.has(companyPreferenceKey(job.company))),
-    [sourceJobs, type, roleSelection, query, regions, metros, modes, selectedTerms, companyTiers, hiddenKeys,dateWindow,now],
+    [sourceJobs, type, roleSelection, query, regions, metros, modes, selectedTerms, companyTiers, hiddenKeys, now, lastVisit],
+  );
+  const jobs = useMemo(() => filterFor(dateWindow), [filterFor, dateWindow]);
+  const newSinceCount = useMemo(
+    () => lastVisit ? (dateWindow === "since" ? jobs : filterFor("since")).length : 0,
+    [filterFor, dateWindow, jobs, lastVisit],
   );
 
   useBoardActivity(snapshot !== null, jobs.length, {
@@ -182,7 +192,7 @@ export function JobBoard({ type, loading }: JobBoardProps) {
   return (
     <>
       <BoardStatus message={`${jobs.length} matching ${jobs.length === 1 ? "role" : "roles"}.${jobs.length > 0 ? ` Page ${safePage + 1} of ${pageCount}.` : ""}`} />
-      <BoardFreshnessControls value={dateWindow} onChange={value=>{remember({dateWindow:value});resetPage();}}
+      <BoardFreshnessControls value={dateWindow} lastVisit={lastVisit} newSinceCount={newSinceCount} onChange={value=>{remember({dateWindow:value});resetPage();}}
         storageError={preferenceError} onReset={()=>{resetPreferences();setQuery('');resetPage();router.replace(`${type==='internships'?'/internships':'/jobs'}?role=all`,{scroll:false});}} />
       <div className="role-toolbar">
         <RoleTabs selection={roleSelection} type={type} onNavigate={resetPage} />
@@ -221,6 +231,7 @@ export function JobBoard({ type, loading }: JobBoardProps) {
       <div key={type} className="board-results-swap">
       <JobResults
         addedDates={dateWindow!=='all'}
+        newSince={lastVisit}
         activeView={activeView}
         exitingView={reducedMotion ? null : exitingView}
         jobs={visibleJobs}

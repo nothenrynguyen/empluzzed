@@ -6,17 +6,17 @@ Everything here stays inside the [zero-cost policy](COST_POLICY.md). How work mo
 
 ## Scoreboard
 
-Update this table when a milestone lands or at the weekly review. December 14 review: verified jobs held flat because about 175 daily additions were matched by closures and the December 8 TikTok loss; held rows rose about 200. Sources: `data/refresh-report.json` on `main` and the owned analytics database (consent-based, so visitor counts are a floor).
+Update this table when a milestone lands or at the weekly review. December 21 review (run early, 11:21 pm PST December 20 refresh): verified jobs fell 329. On December 17, 171 Workday jobs from feeds reached the 30-day trusted-feed limit (Booz Allen, General Motors, CACI), Dreamwork withdrew all 98 Northwestern Mutual internships, and refreshes were blocked about 28 hours on December 18 to 19 until PRs #52 and #53. Held rows rose about 1,000, mostly on employer identity. Visitors fell 215 to 150 and returning visitors 9 to 2, so G4 moved up. December 14 review: verified jobs held flat because about 175 daily additions were matched by closures and the December 8 TikTok loss; held rows rose about 200. Sources: `data/refresh-report.json` on `main` and the owned analytics database (consent-based, so visitor counts are a floor).
 
-| Measure | December 14, 2026 (8:20 am PST refresh) | December 7, 2026 (8:21 am PST refresh) | November 30, 2026 (8:20 am PST refresh) |
-| --- | --- | --- | --- |
-| Current verified jobs | 7,125 | 7,130 | 6,043 |
-| Verified additions per day (7-day average) | 175 (December 7 to 13); December 13 alone: 187 | 327 (November 30 to December 6, [daily file](data/coverage-daily.json)); December 6 alone: 78 | not tracked yet |
-| Held waiting on verification | 7,397 (6,604 on employer identity) | 7,199 (6,487 on employer identity) | 6,756 (6,228 on employer identity) |
-| Unique opportunities seen | 19,981 | 19,818 | 18,992 |
-| Boards refreshed / cap | 1,052 / 1,500 (993 healthy, 58 Workday disabled) | 972 / 1,000 (913 healthy, 58 Workday disabled) | 933 / 1,000 |
-| Visitors (consenting) | December 7 to 13: 215 (9 returning) | November 30 to December 6: 191 (October 284, November 831) | November 23 to 29: 117 |
-| Page views from search engines | 0 in the week to December 13 | 0 in the week to December 6; 4 since November 1 | 0 |
+| Measure | December 21, 2026 (11:21 pm PST December 20 refresh) | December 14, 2026 (8:20 am PST refresh) | December 7, 2026 (8:21 am PST refresh) | November 30, 2026 (8:20 am PST refresh) |
+| --- | --- | --- | --- | --- |
+| Current verified jobs | 6,796 | 7,125 | 7,130 | 6,043 |
+| Verified additions per day (7-day average) | 154 (December 13 to 19); December 14 to 20 total 931, 424 from direct employer boards | 175 (December 7 to 13); December 13 alone: 187 | 327 (November 30 to December 6, [daily file](data/coverage-daily.json)); December 6 alone: 78 | not tracked yet |
+| Held waiting on verification | 8,401 (7,369 on employer identity) | 7,397 (6,604 on employer identity) | 7,199 (6,487 on employer identity) | 6,756 (6,228 on employer identity) |
+| Unique opportunities seen | 20,878 | 19,981 | 19,818 | 18,992 |
+| Boards refreshed / cap | 1,094 / 1,500 (1,033 healthy, 58 Workday disabled) | 1,052 / 1,500 (993 healthy, 58 Workday disabled) | 972 / 1,000 (913 healthy, 58 Workday disabled) | 933 / 1,000 |
+| Visitors (consenting) | December 14 to 20: 150 (2 returning) | December 7 to 13: 215 (9 returning) | November 30 to December 6: 191 (October 284, November 831) | November 23 to 29: 117 |
+| Page views from search engines | 0 in the week to December 20 | 0 in the week to December 13 | 0 in the week to December 6; 4 since November 1 | 0 |
 
 ## Now
 
@@ -28,6 +28,8 @@ The one or two items being worked on. Finish these before pulling from Next.
   - Promoted to Now at the December 7 weekly review: coverage growth stalled (net +10 on December 6) and search brings in no visitors.
   - Step 1 (December 7, 2026, PR #28, live; Search Console verified and sitemap submitted December 7): static `sitemap.xml` and `robots.txt`, canonical links and live-count descriptions, and the internship and early-career pages now ship the 60 newest jobs in their HTML instead of only "Loading jobs...".
   - Step 2 (December 14, 2026, owner-approved): Google's job-search markup needs each job's full description, which our source rules do not republish, so the owner chose company pages without markup (December 14). Instead, `/companies` and one static page per company with at least 10 current jobs (126 on December 14) list that company's newest 20 roles per board with direct Apply links, and all of them are in the sitemap. Static export grows from 18.4 MB to 33.7 MB per deployment, about 5.7 GB at the 7-day retention against the 10 GB free allowance. Next: owner resubmits the sitemap; track indexed company pages in Search Console and search page views weekly. Company pages are not in the visit counter until `/companies` is added to the activity Worker's page list (needs a Worker deploy).
+- [ ] **G4. New since your last visit.** Promoted from Later at the December 21 weekly review (owner-approved): visitors fell 215 to 150 and returning visitors 9 to 2 week over week, while coverage items wait on merges or evidence rules. The board remembers in the browser (no account) when the visitor last looked at each board, shows a Since last visit button with the count of roles first published since then, and marks those roles New in both views. *Done when:* returning visitors are a larger share of weekly consenting visitors for two weeks in a row after deploy, read from `visitor_days.is_returning` in the analytics database.
+  - Step 1 (December 21, 2026, this PR, not yet deployed): `lib/last-visit.ts` (a visit ends after 30 minutes away), `app/useLastVisit.ts`, a `since` date window in `lib/job-date-window.ts`, and the button and badges in `BoardFreshnessControls.tsx` and `JobResults.tsx`. The view is not remembered across reloads, so a returning visitor starts on their usual window. Baseline: December 14 to 20, 150 consenting visitors with 2 returning visitor-days (December 7 to 13: 215 and 9).
 - [x] **U2. Send Dreamwork listings straight to the employer.** Completed December 7, 2026: merged in [PR 25](https://github.com/nothenrynguyen/empluzzed/pull/25); the hosted refresh at 4:20 am PST ([commit 2a3f421](https://github.com/nothenrynguyen/empluzzed/commit/2a3f421)) gives 98 of 103 current Dreamwork jobs (95%) a direct employer Apply link (`directApplyUrl`). The Dreamwork page stays the job's identity and evidence.
 
 ## Next
@@ -49,6 +51,7 @@ In priority order. Pull the top one when Now has room.
   - Weekly review (December 7, 2026): the latest report shows 562 of 1,311 unsupported rows lead to Workday, but only 113 of 581 Workday-bound rows name a reviewed Workday site and 271 record no site at all. A Workday identity rule would reach about 100 to 200 rows, well short of the 1,000 target, so G1 goes first.
   - Moved back to Next at the December 14 weekly review (owner-approved): identity holds rose from 6,487 to 6,604 in the week, and a Workday identity rule would reach only about 100 to 200 rows.
 - [ ] **U1 recheck (around December 18).** The Operations / Supply Chain and Marketing / Sales tabs shipped December 4 (PR #17). Recheck that each still has at least 100 current jobs and 20 new in 7 days, then mark U1 done.
+  - Recheck (December 21, 2026, 11:21 pm PST December 20 refresh): Operations / Supply Chain has 180 internships (23 new since December 14) and 234 early-career jobs (18 new); Marketing / Sales has 112 internships (14 new) and 240 early-career jobs (27 new). Every tab has 100+ current jobs, but Operations early-career (18) and Marketing internships (14) missed the 20-new bar in a holiday week, so recheck once more in January.
 - [ ] **C3. Revalidate the trusted Workday feed.** 3,159 trusted-feed rows are expired and 298 are admitted. Re-check expired rows within existing caps and let stale ones age out. *Done when:* expired rows stop accumulating and admissions are recorded with evidence.
 
 ## Later
@@ -57,7 +60,6 @@ Ideas worth doing once Now and Next are moving. Promote one to Next with a done-
 
 - **G2. Coverage gap check against community lists.** Measure which current postings popular GitHub internship and new-grad lists show that Empluzzed does not, and close the gap through permitted sources and employer boards.
 - **G3. Shareable pages.** Per-category or per-company pages that are useful to link from Reddit, Discord and school groups.
-- **G4. Return visits.** Lightweight ways to come back for new jobs (for example a "new since your last visit" marker) without accounts.
 - Curated Workable boards and broader SmartRecruiters coverage.
 - Better company information (employee-count ranges, LinkedIn links) and review of quarantined companies.
 - Optional accounts and cross-device sync, only after a usage, privacy and cost review. Account-free browsing stays.

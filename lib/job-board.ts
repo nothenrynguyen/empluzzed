@@ -23,6 +23,7 @@ type JobBoardFilters = {
   companyTiers: readonly CompanyTier[];
   dateWindow?: JobDateWindow;
   now?: Date;
+  since?: string | null;
 };
 
 export function filterJobs(jobs: readonly PublicJob[], filters: JobBoardFilters): PublicJob[] {
@@ -34,7 +35,7 @@ export function filterJobs(jobs: readonly PublicJob[], filters: JobBoardFilters)
       const { eligible, regions: jobRegions, metros: jobMetros } = getJobLocationMetadata(job);
 
       return isInCollection(job, filters.type)
-        && matchesJobDateWindow(job.firstPublishedAt,filters.dateWindow??'all',filters.now)
+        && matchesJobDateWindow(job.firstPublishedAt,filters.dateWindow??'all',filters.now,filters.since??null)
         && eligible
         && (!normalizedQuery || search.includes(normalizedQuery))
         && matchesRoleSelection(job, filters.roleSelection)

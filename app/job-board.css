@@ -435,11 +435,14 @@
 .date-window-buttons button { min-height:32px; border:0; border-radius:7px; padding:0 11px; color:var(--muted); background:transparent; font:600 12px Arial,sans-serif; cursor:pointer; }
 .date-window-buttons button[aria-pressed=true] { color:var(--ink); background:#373040; box-shadow:inset 0 0 0 1px #685277; }
 .date-window-buttons button:hover { color:var(--ink); }
+.since-visit-button { display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; }
+.since-visit-count { min-width:18px; padding:1px 6px; border-radius:999px; background:rgba(176,139,255,.18); color:var(--accent-bright); font-size:11px; font-weight:800; line-height:16px; }
+.inline-new-badge { display:inline-block; margin-left:8px; padding:1px 7px; font-size:10px; vertical-align:1px; }
 .date-window-buttons button:focus-visible,.remembered-filters button:focus-visible { outline:2px solid var(--accent-bright); outline-offset:2px; }
 .remembered-filters { font-size:11px; color:var(--muted); }
 .remembered-filters { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
 .remembered-filters button { border:0; padding:4px 0; background:transparent; color:var(--accent); font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
-@media(max-width:620px) { .board-preferences-bar { flex-wrap:nowrap; gap:12px; } .date-window-controls { flex:1; min-width:0; gap:7px; } .date-window-buttons { flex:1; } .date-window-buttons button { flex:1; padding:0 8px; } .remembered-filters { flex:0 0 auto; } }
+@media(max-width:620px) { .board-preferences-bar { flex-wrap:nowrap; gap:12px; } .date-window-controls { flex:1; min-width:0; gap:7px; } .date-window-buttons { flex:1; } .date-window-buttons button { flex:1; min-width:0; padding:0 8px; } .since-visit-button { white-space:normal; flex-wrap:wrap; gap:2px 4px; line-height:1.15; } .remembered-filters { flex:0 0 auto; } }
 
 @media (max-width:760px), (any-pointer:coarse) {
   .date-window-buttons button,
