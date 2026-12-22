@@ -49,7 +49,12 @@ export function assessCoverage(previous: PublicJob[], current: PublicJob[], chan
     const previousOpportunities = new Set(prior.map(identity)).size;
     const currentOpportunities = new Set(current.filter(job => isInCollection(job, collection)).map(identity)).size;
     const largeDrop = previousOpportunities - currentOpportunities >= Math.max(50, Math.ceil(previousOpportunities * 0.05));
-    const policyCut = largeDrop && (removed.length === 0 || removed.some(job => !["closed", "expired", "deduplicated", "absent-from-employer-board"].includes(job.reason)));
+    // Explained closures may be large on their own (the daily Workday file can
+    // clear hundreds at once), so only the rest of the drop is judged.
+    const isExplained = (job: (typeof removed)[number]) => ["closed", "expired", "deduplicated", "absent-from-employer-board"].includes(job.reason);
+    const explained = new Set(removed.filter(isExplained).map(job => opportunityIdentity(job.applyUrl))).size;
+    const policyCut = largeDrop && (removed.length === 0 || removed.some(job => !isExplained(job))
+      && previousOpportunities - currentOpportunities - explained >= Math.max(50, Math.ceil(previousOpportunities * 0.05)));
     return { collection, previous: prior.length, current: count, removed: removed.length, unexplained,
       previousOpportunities, currentOpportunities,
       largeDrop,

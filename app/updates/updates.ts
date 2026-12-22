@@ -61,6 +61,7 @@ export const updates: MonthlyUpdate[] = [
           "Role matching now recognizes AI, research, IT, security and consulting internships whose titles it used to miss.",
           "More listings are matched to a reviewed employer, so they can link straight to the company's own posting.",
           "The board passed 10,000 live jobs on December 21, after we started reading more employer job boards and fixed job numbers and locations that used to hide openings.",
+          "We now read an open daily file of Workday jobs, which adds internships and early-career roles at hundreds more employers.",
         ],
       },
       {
@@ -68,6 +69,7 @@ export const updates: MonthlyUpdate[] = [
         items: [
           "Jobs from large employer career systems now arrive through trusted feeds, which keeps them listed reliably instead of disappearing during site outages.",
           "Those listings stay on the board for up to 30 days from posting while the feed still shows them.",
+          "Workday jobs that also appear in the daily file can stay longer while it lists them, and they come off once two daily files in a row no longer do.",
         ],
       },
     ],

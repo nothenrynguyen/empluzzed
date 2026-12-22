@@ -54,3 +54,7 @@ Company names and trademarks belong to their respective owners. Job links lead t
 ## USAJOBS public federal job data
 
 USAJOBS supplies public federal job data under the open public-data terms at https://developer.usajobs.gov/guides/terms-of-service, reviewed October 19, 2026. This is separate from repository MIT licenses. empluzzed filters and combines public postings, links to the current official announcement, and records retrieval dates. empluzzed is independent and is not operated, sponsored, approved or endorsed by OPM or another federal agency. Applications follow the official announcement instructions. API credentials remain private and are not included in published data.
+
+## Stapply Workday job file
+
+Stapply publishes a daily file of Workday job postings at https://data.stapply.ai under CC0 1.0 (terms at https://www.stapply.ai/terms, reviewed December 22, 2026). CC0 covers the rights Stapply holds; postings, names and logos belong to the employers. empluzzed keeps only the title, employer, location, posting date and official application link of matching jobs, never the job description. Stapply does not operate or endorse empluzzed.

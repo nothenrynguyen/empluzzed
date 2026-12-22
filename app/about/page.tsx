@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const howItWorks = [
-  { title: "Found", copy: "From reviewed community job lists, USAJOBS, and employer career boards checked directly." },
+  { title: "Found", copy: "From reviewed community job lists, an open Workday job file, USAJOBS, and employer career boards checked directly." },
   { title: "Cleaned up", copy: "Duplicates are merged, and Apply goes to the employer whenever I can find their posting." },
   { title: "Filtered", copy: "Paid internships and early-career roles in tech, data, engineering, product, design, business, finance and IT, in the U.S., Canada and U.K. Unpaid, fee-based and commission-only listings are removed." },
   { title: "Refreshed hourly", copy: "Jobs drop off once the employer closes them." },
@@ -43,14 +43,14 @@ export default function AboutPage() {
 
     <section id="sources" className="about-block" aria-labelledby="sources-title">
       <h2 id="sources-title">Credits</h2>
-      <p>Thanks to the people who maintain the community job lists below, and to USAJOBS for federal postings. None of them run or endorse empluzzed, and empluzzed is not affiliated with any federal agency.</p>
+      <p>Thanks to the people who maintain the community job lists below, to <a href="https://data.stapply.ai" target="_blank" rel="noreferrer">Stapply</a> for its open Workday job file, and to USAJOBS for federal postings. None of them run or endorse empluzzed, and empluzzed is not affiliated with any federal agency.</p>
       <details className="about-credits">
         <summary>Community job lists ({repositories.length})</summary>
         <ul>
           {repositories.map((repo) => <li key={repo.repository}>
 <a href={`https://github.com/${repo.repository}`} target="_blank" rel="noreferrer">{repo.repository}</a></li>)}
         </ul>
-        <p>Each list is used under its MIT license. Federal listings follow the <a href="https://developer.usajobs.gov/guides/terms-of-service" target="_blank" rel="noreferrer">USAJOBS terms</a>.</p>
+        <p>Each list is used under its MIT license. Federal listings follow the <a href="https://developer.usajobs.gov/guides/terms-of-service" target="_blank" rel="noreferrer">USAJOBS terms</a>. Stapply dedicates its file to the public domain (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noreferrer">CC0</a>).</p>
         <details>
           <summary>MIT permission notice</summary>
           <pre>{MIT_LICENSE_TEXT}</pre>

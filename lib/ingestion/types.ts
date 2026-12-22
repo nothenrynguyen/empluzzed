@@ -4,7 +4,7 @@ import type { CandidateJob } from "../source-normalization";
 
 export type SourceRefreshDiagnostic = {
   name: string;
-  kind: "engine_json" | "applyguy_json" | "markdown" | "keryx_markdown" | "cyber_json" | "workday" | "usajobs" | "employer_recovery";
+  kind: "engine_json" | "applyguy_json" | "markdown" | "keryx_markdown" | "cyber_json" | "workday" | "usajobs" | "employer_recovery" | "workday_daily";
   status: "ok" | "failed";
   rows: number;
   durationMs: number;
@@ -58,6 +58,8 @@ export type CandidateLoadResult = {
   /** True when Workday refused the canary or a fan-out batch this run. */
   workdayPaused?: boolean;
   workdayChecks?: import("./workday-continuity").WorkdayCheck[];
+  /** Stapply's daily Workday file: proof that a listed job is still open. */
+  workdayDaily?: ReturnType<typeof import("./workday-daily").workdayDailyPolicy>;
   workdayEvidence?: ReturnType<typeof import("./workday-continuity").currentWorkdayEvidence>;
   recoveryState?: import("./employer-recovery").RecoveryState;
   boardHistory: import("./board-history").BoardHistory;

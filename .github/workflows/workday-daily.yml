@@ -1,0 +1,44 @@
+name: Workday daily file
+
+# Reads Stapply's free daily Workday file and commits the small part the hourly
+# refresh uses. A failed run leaves the last result in place; the refresh
+# ignores it after 72 hours.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "40 8 * * *"
+      timezone: "America/Los_Angeles"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-expo-data-writes
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsx --test tests/workday-daily.test.ts
+      - run: npm run sync:workday-daily
+      - name: Publish the daily result
+        run: |
+          if git diff --quiet -- data/workday-daily.json; then
+            echo "No change."
+            exit 0
+          fi
+          git config user.name "app-expo-bot"
+          git config user.email "app-expo-bot@users.noreply.github.com"
+          git add data/workday-daily.json
+          git commit -m "data: read daily Workday file"
+          node scripts/publish-refresh.mjs

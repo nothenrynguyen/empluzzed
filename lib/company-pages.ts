@@ -9,7 +9,7 @@ import type { BoardType } from "./seo";
 export const MIN_COMPANY_PAGE_JOBS = 10;
 
 /** Newest roles listed per board on a company page; the rest are counted and linked to the board. */
-export const MAX_COMPANY_PAGE_ROWS = 20;
+export const MAX_COMPANY_PAGE_ROWS = 10;
 
 export type CompanyJob = PublicJob & { board: BoardType };
 

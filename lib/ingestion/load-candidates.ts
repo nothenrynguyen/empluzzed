@@ -26,6 +26,7 @@ import { recordWorkdayAttempt, runWorkdayCanaryPlan, workdayCooldown, type Workd
 import type { HealthOutcome } from "./source-health";
 import { currentWorkdayEvidence } from "./workday-continuity";
 import { createWorkdayRequestGate } from "./workday-request-gate";
+import { workdayDailyPolicy, WORKDAY_DAILY_SOURCE, type WorkdayDaily } from "./workday-daily";
 
 type TimedResult<T> =
   | { status: "fulfilled"; value: T; durationMs: number }
@@ -156,6 +157,18 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
     }
     health.push({ name: "USAJOBS selective review", status: federal.failed ? "failed" : "ok", rows: federal.discovered });
     sourceDiagnostics.push({ name: "USAJOBS selective review", kind: "usajobs", status: federal.failed ? "failed" : "ok", rows: federal.candidates.length, durationMs: federal.durationMs, requestCount: federal.requests, message: JSON.stringify({ accepted: federal.candidates.length, holds: federal.holds, discovered: federal.discovered, searchRequests: federal.searchRequests, detailRequests: federal.detailRequests, truncated: federal.truncated, searches: federal.searches }) });
+  }
+
+  // Committed once a day by the Workday daily file workflow; read from disk, no request.
+  const daily = await readFile(path.join(root, "data/workday-daily.json"), "utf8").then(value => JSON.parse(value) as WorkdayDaily)
+    .catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return null; throw error; });
+  const workdayDaily = workdayDailyPolicy(daily, new Date());
+  if (daily) {
+    candidates.push(...workdayDaily.candidates);
+    const status = workdayDaily.fresh ? "ok" as const : "failed" as const;
+    health.push({ name: WORKDAY_DAILY_SOURCE, status, rows: workdayDaily.candidates.length });
+    sourceDiagnostics.push({ name: WORKDAY_DAILY_SOURCE, kind: "workday_daily", status, rows: workdayDaily.candidates.length, durationMs: 0, requestCount: 0,
+      message: workdayDaily.fresh ? `Daily file from ${daily.datasetAt}.` : `Daily file from ${daily.datasetAt} is too old to use.` });
   }
 
   const boards = new Map<string, NonNullable<ReturnType<typeof discoverAtsBoard>>>();
@@ -352,6 +365,11 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
     }
   });
 
+  // Jobs that left the daily file twice in a row are closed, whichever feed still lists them.
+  for (const url of new Set([...candidates, ...previousJobs].filter(job => workdayDaily.isClosed(job)).map(job => job.applyUrl))) {
+    workdayChecks.push({ url, status: "closed" });
+  }
+
   const savedRecovery = await readFile(path.join(root, "data/employer-recovery-state.json"), "utf8").then(value => JSON.parse(value) as RecoveryState).catch((error: NodeJS.ErrnoException) => {if (error.code === "ENOENT") return {}; throw error;});
   const workdayEvidence = currentWorkdayEvidence(workdayPostings, workdayChecks);
   const recoveryGate = createWorkdayRequestGate(workdaySchedule, fetch, () => new Date(), 150, { paused: workdayPaused });
@@ -414,6 +432,7 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
     workdayPaused,
     workdayChecks,
     workdayEvidence,
+    workdayDaily,
     recoveryState: recovery.state,
     boardHistory: selection.history,
     boardCoverage: { discovered: selection.discovered, retained: selection.retained,
