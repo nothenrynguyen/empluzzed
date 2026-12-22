@@ -1,6 +1,10 @@
+import { boardCalendarDay } from "@/lib/job-date-window";
+
 // Monthly summaries cover meaningful changes, not routine job refreshes.
 // `description` is the short summary shown on /updates (keep it to two desktop lines).
 // `sections` hold the fuller notes shown on /updates/[month], written from the repo history.
+// An entry dated ahead stays off the site until its month starts in Pacific time. The site is a static
+// export, so it appears with the first build of that month (job refreshes rebuild it hourly).
 
 export type UpdateSection = { heading: string; items: string[] };
 
@@ -13,7 +17,45 @@ export type MonthlyUpdate = {
   sections: UpdateSection[];
 };
 
-export const updates: MonthlyUpdate[] = [
+export const allUpdates: MonthlyUpdate[] = [
+  {
+    date: "2027-01",
+    label: "January 2027",
+    title: "More than twice the jobs",
+    description: "The board more than doubled, from about 6,800 live jobs to over 15,000, at more than 2,000 companies. Both internships and early-career jobs passed 5,000.",
+    intro: "We went into the new year with a much bigger board. In late December we looked for the openings we were missing, then added them.",
+    sections: [
+      {
+        heading: "A much bigger board",
+        items: [
+          "Live jobs went from about 6,800 to over 15,000 between December 21 and 22.",
+          "Internships grew from about 3,900 to over 9,500, and early-career jobs from about 2,900 to over 5,000.",
+          "The number of companies hiring on the board roughly doubled, from about 1,100 to more than 2,000.",
+        ],
+      },
+      {
+        heading: "Where the new jobs come from",
+        items: [
+          "We now read employer job boards on Oracle, SmartRecruiters and Workable, alongside Greenhouse, Lever and Ashby.",
+          "An open daily file of Workday jobs adds internships and early-career roles at hundreds more employers.",
+          "We reviewed hundreds more company career sites, so their jobs can be matched to the right employer.",
+        ],
+      },
+      {
+        heading: "Jobs we used to miss",
+        items: [
+          "Some companies' openings were being merged into a single listing. Each one now shows up separately.",
+          "More job number formats, company name variations and location spellings are recognized, which brought back openings that were hidden.",
+        ],
+      },
+      {
+        heading: "Keeping it current",
+        items: [
+          "Workday jobs in the daily file can stay past 30 days while it still lists them, and they come off once two daily files in a row no longer do.",
+        ],
+      },
+    ],
+  },
   {
     date: "2026-12",
     label: "December 2026",
@@ -61,7 +103,6 @@ export const updates: MonthlyUpdate[] = [
           "Role matching now recognizes AI, research, IT, security and consulting internships whose titles it used to miss.",
           "More listings are matched to a reviewed employer, so they can link straight to the company's own posting.",
           "The board passed 10,000 live jobs on December 21, after we started reading more employer job boards and fixed job numbers and locations that used to hide openings.",
-          "We now read an open daily file of Workday jobs, which adds internships and early-career roles at hundreds more employers.",
         ],
       },
       {
@@ -69,7 +110,6 @@ export const updates: MonthlyUpdate[] = [
         items: [
           "Jobs from large employer career systems now arrive through trusted feeds, which keeps them listed reliably instead of disappearing during site outages.",
           "Those listings stay on the board for up to 30 days from posting while the feed still shows them.",
-          "Workday jobs that also appear in the daily file can stay longer while it lists them, and they come off once two daily files in a row no longer do.",
         ],
       },
     ],
@@ -228,6 +268,14 @@ export const updates: MonthlyUpdate[] = [
     ],
   },
 ];
+
+/** Entries whose month has started in Pacific time, newest first. */
+export function publishedUpdates(now: Date): MonthlyUpdate[] {
+  const month = boardCalendarDay(now)?.slice(0, 7) ?? "";
+  return allUpdates.filter((update) => update.date <= month);
+}
+
+export const updates = publishedUpdates(new Date());
 
 export function findUpdate(date: string) {
   return updates.find((update) => update.date === date);
