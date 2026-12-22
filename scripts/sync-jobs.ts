@@ -97,6 +97,7 @@ async function main() {
     recoveryState,
     workdayChecks = [],
     workdayEvidence,
+    workdayDaily,
     workdaySchedule,
     workdayPaused = false,
     retiredBoardIds = [],
@@ -250,7 +251,7 @@ async function main() {
   const careerChecks=new Map(candidates.flatMap(row=>{const checkedAt=employerPageEvidenceAt(row);return checkedAt?[[opportunityIdentity(row.applyUrl)!,{company:row.company,checkedAt}] as const]:[];}));
   const lastPositiveAt = (job: PublicJob) => lastVerificationAt(job, observationTime, {
     workdayCache, workdayChecks, recoveryState: recoveryState ?? {}, listingHealth, scopedCache, boardResults,
-    careerChecks,
+    careerChecks, dailyEvidence: workdayDaily?.evidenceFor,
   });
   for (const [provider, sourceGuard] of [["scoped_employer", false], ["source_listing", true]] as const) {
     const matches = (identity: string) => Boolean(sourceTargets[identity]) === sourceGuard;
@@ -345,7 +346,7 @@ async function main() {
     // Availability fallback never promotes a quarantined employer. Every role,
     // location, freshness and employer gate above must already have passed.
     const strictSourceGate = sourceTargets[sourceVerificationKey(canonical) ?? ""]?.sourceIds.some(id => strictSourceIds.has(id));
-    const feedEvidence = decision.status === "approved" && !strictSourceGate ? feedPolicy.evidenceFor(candidate) : undefined;
+    const feedEvidence = decision.status === "approved" && !strictSourceGate ? workdayDaily?.evidenceFor(candidate) ?? feedPolicy.evidenceFor(candidate) : undefined;
     const identity = jobIdentity(canonical)!;
     const candidateId = stableJobId(identity, candidate.company, candidate.title);
     const directPrior = previousByUrl.get(opportunityIdentity(canonical));

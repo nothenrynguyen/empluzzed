@@ -13,10 +13,12 @@ export function lastVerificationAt(job: PublicJob, now: Date, input: {
   scopedCache: ScopedListingCache; boardResults: Map<string, AtsBoardResult>;
   workdayChecks?: WorkdayCheck[];
   careerChecks?: Map<string,{company:string;checkedAt:string}>;
+  dailyEvidence?: (job: PublicJob) => { observedAt: string } | undefined;
 }): string | null {
   const dates: Array<string | null | undefined> = [job.lastVerifiedAt, job.verification?.lastVerifiedAt];
   const career=input.careerChecks?.get(opportunityIdentity(job.applyUrl)??"");
   if(career?.company===job.company)dates.push(career.checkedAt);
+  dates.push(input.dailyEvidence?.(job)?.observedAt);
   const key = workdayEvidenceKey(job.applyUrl);
   const exact = key && input.workdayCache[key];
   if (exact && exact.job.company === job.company && workdayEvidenceKey(exact.job.applyUrl) === key) dates.push(exact.checkedAt);
