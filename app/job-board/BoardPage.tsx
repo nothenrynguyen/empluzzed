@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { readBoardSummary } from "@/lib/board-snapshot-file";
-import { BOARD_PAGES, boardDescription, type BoardType } from "@/lib/seo";
+import { BOARD_PAGES, boardDescription, sharePreview, type BoardType } from "@/lib/seo";
 
 const TITLES: Record<BoardType, string> = {
   internships: "Internships, verified hourly | empluzzed",
@@ -14,6 +14,6 @@ export function boardMetadata(type: BoardType): Metadata {
     title: TITLES[type],
     description,
     alternates: { canonical: path },
-    openGraph: { title: TITLES[type], description, url: path, type: "website", siteName: "empluzzed" },
+    openGraph: { title: TITLES[type], description, url: path, ...sharePreview(type === "internships" ? "internships" : "early-career") },
   };
 }

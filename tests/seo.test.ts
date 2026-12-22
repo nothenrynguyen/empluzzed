@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PublicJob } from "../lib/jobs";
-import { readFileSync } from "node:fs";
-import { boardDescription, INDEXED_PAGES, MERGED_INTO_ABOUT, NOT_INDEXED_PATHS, sitemapEntries, SITE_URL, summarizeBoard } from "../lib/seo";
+import { existsSync, readFileSync } from "node:fs";
+import { boardDescription, INDEXED_PAGES, MERGED_INTO_ABOUT, NOT_INDEXED_PATHS, sharePreview, sitemapEntries, SITE_URL, summarizeBoard } from "../lib/seo";
 
 const job = (id: string, company: string, firstPublishedAt?: string, postedAt = "2026-12-01T00:00:00Z"): PublicJob => ({
   id, company, title: `Role ${id}`, term: "Summer 2027", location: "Remote", workMode: "remote", postedAt,
@@ -51,4 +51,12 @@ test("board descriptions use live counts and fall back without a snapshot", () =
   assert.match(boardDescription("internships", summary), /^Browse 2 current internships from 2 employers/);
   assert.match(boardDescription("fulltime", null), /^Browse early-career jobs checked/);
   assert.ok(!/—/.test(boardDescription("fulltime", summary)), "no em dashes in user-facing copy");
+});
+
+test("link previews point at images that ship with the site", () => {
+  for (const name of ["internships", "early-career", "default"] as const) {
+    const [image] = sharePreview(name).images;
+    assert.ok(existsSync(new URL(`../public${image.url}`, import.meta.url)), image.url);
+    assert.ok(image.alt.length > 0);
+  }
 });
