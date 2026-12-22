@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { PublicJob } from "../lib/jobs";
 import { existsSync, readFileSync } from "node:fs";
 import { boardDescription, INDEXED_PAGES, MERGED_INTO_ABOUT, NOT_INDEXED_PATHS, sharePreview, sitemapEntries, SITE_URL, summarizeBoard } from "../lib/seo";
+import { allUpdates, publishedUpdates } from "../app/updates/updates";
 
 const job = (id: string, company: string, firstPublishedAt?: string, postedAt = "2026-12-01T00:00:00Z"): PublicJob => ({
   id, company, title: `Role ${id}`, term: "Summer 2027", location: "Remote", workMode: "remote", postedAt,
@@ -59,4 +60,11 @@ test("link previews point at images that ship with the site", () => {
     assert.ok(existsSync(new URL(`../public${image.url}`, import.meta.url)), image.url);
     assert.ok(image.alt.length > 0);
   }
+});
+
+test("a monthly update stays hidden until its month starts in Pacific time", () => {
+  const months = (now: string) => publishedUpdates(new Date(now)).map((update) => update.date);
+  assert.equal(months("2027-01-01T07:59:59Z")[0], "2026-12");
+  assert.equal(months("2027-01-01T08:00:00Z")[0], "2027-01");
+  assert.deepEqual(allUpdates.map((update) => update.date), allUpdates.map((update) => update.date).sort().reverse());
 });
