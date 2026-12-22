@@ -38,5 +38,5 @@ Checked 24 CACI postings against CACI's own Workday site: 8 of 9 jobs in the fil
 - Stapply collects from employers' Workday sites. We would read only its file and would not contact Workday.
 - One small provider with no uptime promise. Keep current feeds, and treat a missing or shrunken file as an outage, never as mass closures.
 - The file is too large for the hourly refresh. Read it once a day in a separate free Actions job and commit only matching rows.
-- Do not use Stapply's iCIMS or Amazon files; those sites are excluded by [the December 21 terms review](AMAZON_ICIMS_TERMS_REVIEW_2026-12-21.md).
+- Do not use Stapply's iCIMS or Amazon files; the December 21 terms review (PR #62) ruled out reading those sites.
 - Keeping a job past 30 days because the file still lists it changes the evidence rule, so it needs owner approval.
