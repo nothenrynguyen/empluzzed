@@ -69,7 +69,25 @@ const CITY_NORMALIZATIONS: Array<[RegExp, string]> = [
   [/^toronto$/i, "Toronto, ON, Canada"],
   [/^montreal$/i, "Montreal, QC, Canada"],
   [/^vancouver$/i, "Vancouver, BC, Canada"],
-  [/^london$/i, "London, United Kingdom"],
+  [/^(?:london|gb[- ]london)$/i, "London, United Kingdom"],
+  // Bare city names employers use on their own boards. Only cities with one
+  // likely meaning belong here; Manchester, Bristol or Dublin need a country.
+  [/^pittsburgh$/i, "Pittsburgh, PA"],
+  [/^philadelphia$/i, "Philadelphia, PA"],
+  [/^houston$/i, "Houston, TX"],
+  [/^san diego$/i, "San Diego, CA"],
+  [/^indianapolis$/i, "Indianapolis, IN"],
+  [/^cincinnati$/i, "Cincinnati, OH"],
+  [/^los altos$/i, "Los Altos, CA"],
+  [/^scotts valley$/i, "Scotts Valley, CA"],
+  [/^oxnard$/i, "Oxnard, CA"],
+  [/^west palm beach$/i, "West Palm Beach, FL"],
+  [/^reston$/i, "Reston, VA"],
+  [/^washington,? d\.?c\.?$/i, "Washington, DC"],
+  [/^(?:sf |san francisco )?bay area$/i, "San Francisco Bay Area, CA"],
+  [/^burnaby$/i, "Burnaby, BC, Canada"],
+  [/^leeds$/i, "Leeds, United Kingdom"],
+  [/^belfast$/i, "Belfast, United Kingdom"],
   [/^amsterdam$/i, "Amsterdam, Netherlands"],
   [/^auckland(?:, nz)?$/i, "Auckland, New Zealand"],
 ];
@@ -94,6 +112,7 @@ export function normalizeJobLocation(location: string): string {
     .replace(/,\s*([A-Z]{2})\s*:\s*/g, ", $1; ")
     .replace(/,\s*([A-Z]{2})(?=[A-Z][a-z])/g, ", $1; ")
     .replace(/\s+/g, " ")
+    .replace(/\s*-?\s+(?:HQ|Headquarters)$/i, "")
     .trim() || "Location not stated";
   for (const [pattern, replacement] of CITY_NORMALIZATIONS) {
     if (pattern.test(clean)) return replacement;
@@ -144,7 +163,7 @@ export function classifyJobRegions(location: string): DetectedJobRegion[] {
     const part = normalizeJobLocation(rawPart);
     // These US cities share names with overseas cities or Canadian places.
     // Require their state, rather than treating the city name alone as foreign.
-    if (/^(?:paris,\s*TX|berlin,\s*(?:NJ|CT|NH|WI)|melbourne,\s*FL|vancouver,\s*WA|london,\s*(?:KY|OH)|ontario,\s*CA)(?:\s*,?\s*\d{5}(?:-\d{4})?)?(?:,?\s*(?:United States(?: of America)?|USA|US))?$/i.test(part)) {
+    if (/^(?:paris,\s*TX|berlin,\s*(?:NJ|CT|NH|WI)|melbourne,\s*(?:FL|Florida)|vienna,\s*VA|dublin,\s*(?:OH|CA|GA)|vancouver,\s*WA|london,\s*(?:KY|OH)|ontario,\s*CA)(?:\s*,?\s*\d{5}(?:-\d{4})?)?(?:,?\s*(?:United States(?: of America)?|USA|US))?$/i.test(part)) {
       regions.add("us");
       continue;
     }
@@ -156,16 +175,22 @@ export function classifyJobRegions(location: string): DetectedJobRegion[] {
     }
     const foreign = REGION_PATTERNS.filter(([, pattern]) => pattern.test(part));
     for (const [region] of foreign) regions.add(region);
+    // "London, Paris" is one opening offered in several cities.
+    if (foreign.length > 0 && !regions.has("canada") && /(?:^|,\s*)london(?=\s*(?:,|$))(?!,\s*(?:ON|KY|OH|Ontario|Kentucky|Ohio)\b)/i.test(part)) regions.add("uk");
     if (foreign.length > 0) continue;
     if (/,\s*(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\b/.test(part)) {
       regions.add("canada");
       continue;
     }
-    const hasCountry = /\b(united states(?: of america)?|usa|u\.s\.|remote\s*(?:-|in)?\s*us)\b/i.test(rawPart);
+    // "US - Remote", "Remote (US)" and a bare "US" are uppercase country codes.
+    const hasCountry = /(?:^|[\s,(-])US(?=$|[\s,)-])/.test(rawPart) || /\b(united states(?: of america)?|usa|u\.s\.|remote\s*(?:-|in)?\s*us)\b/i.test(rawPart);
     const hasState = (part.match(/\b[A-Z]{2}\b/g) ?? []).some((code) => US_STATE_CODES.has(code));
     const hasStateName = Object.keys(STATE_NAMES).some((name) => new RegExp(`(?:^|,\\s*)${name}(?=\\s*(?:,|\\d|$))`, "i").test(part));
+    // "Wisconsin - Madison", "Remote - Arizona". Georgia is also a country.
+    const hasDashedState = Object.keys(STATE_NAMES).some((name) => name !== "Georgia"
+      && new RegExp(`^${name}\\s*-\\s|^remote\\s*-\\s*${name}$`, "i").test(part));
     const hasUsMetro = classifyJobMetros(part).some((metro) => !["toronto", "vancouver", "london"].includes(metro));
-    if (hasCountry || hasState || hasStateName || hasUsMetro) regions.add("us");
+    if (hasCountry || hasState || hasStateName || hasDashedState || hasUsMetro) regions.add("us");
   }
   if (regions.size === 0) regions.add("other_unknown");
   return [...regions];

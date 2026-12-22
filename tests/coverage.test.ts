@@ -1,3 +1,4 @@
+import { getSupportedJobRegions } from "../lib/job-locations";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAtsBoard, discoverAtsBoard, fetchAtsBoard } from "../lib/ats-boards";
@@ -143,7 +144,8 @@ test("reviewed query-based application links retain distinct exact posting ident
     assert.equal(opportunityIdentity(`${url}?gh_jid=9999999`), opportunityIdentity(url), "Path-based identities retain their existing normalization");
   for (const [base, key] of [["https://www.mongodb.com/careers/job/", "mongodb"],
     ["https://www.jumptrading.com/hr/job", "jumptrading"], ["https://stripe.com/jobs/search", "stripe"],
-    ["https://careers.withwaymo.com/jobs", "waymo"]]) {
+    ["https://careers.withwaymo.com/jobs", "waymo"], ["https://databricks.com/company/careers/open-positions/job", "databricks"],
+    ["https://www.okta.com/company/careers/job-listing/", "okta"], ["https://careers.nintendo.com/", "nintendo"], ["https://www.workato.com/careers", "workato"]]) {
     const first = `${base}?gh_jid=8346138&utm_source=test`;
     const second = `${base}?gh_jid=8346144`;
     assert.match(canonicalizeUrl(first)!, /gh_jid=8346138/);
@@ -451,4 +453,12 @@ test("one suspicious employer is set aside so the rest of the board still publis
   const bigChanges = buildListingChanges({ generatedAt: now.toISOString(), previousGeneratedAt: null, previous: big, current: others,
     acceptedBeforeDedup: others, candidateUrls: others.map(row => row.applyUrl), outcomeFor: () => undefined, boardState: () => null });
   assert.equal(planContainment(big, others, bigChanges, now).employers.length, 0);
+});
+
+test("locations employers write on their own boards resolve to the right country", () => {
+  for (const [location, region] of [["Pittsburgh", "us"], ["San Diego - Headquarters", "us"], ["Houston HQ", "us"], ["Remote, US", "us"], ["US - Remote", "us"], ["Remote (US)", "us"],
+    ["Wisconsin - Madison", "us"], ["Remote - Arizona", "us"], ["Vienna, VA", "us"], ["Melbourne, Florida, United States", "us"], ["Bay Area", "us"], ["Leeds", "uk"], ["GB-London", "uk"],
+    ["London, Paris", "uk"], ["Burnaby", "canada"]] as const) assert.deepEqual(getSupportedJobRegions(location), [region], location);
+  for (const location of ["Remote", "Hybrid", "In-Office", "Paris", "Dublin", "Vienna", "Melbourne", "Manchester", "Georgia - Tbilisi", "Bangalore, India", "Remote - Mexico", "AUS - Sydney"])
+    assert.deepEqual(getSupportedJobRegions(location), [], location);
 });

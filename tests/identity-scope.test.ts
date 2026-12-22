@@ -34,6 +34,19 @@ test("Workday opportunity aliases require exact host, site and complete requisit
   for (const invalid of [url().replace("https:", "http:"), url().replace("https://", "https://user:pass@"), "https://example.com/External/job/US/Title_R10258160", "https://ngc.wd1.myworkdayjobs.com/External/job/Title_R10258160", url().replace("R10258160", "unknown")]) assert.equal(workdayOpportunityIdentity(invalid), null);
 });
 
+test("less common Workday requisition formats are recognized without merging different jobs", () => {
+  const formats = { R4136: "r4136", "9360": "9360", "J-00357286": "j-00357286", "35388R": "35388r", R_2121: "r_2121", "26_09297": "26_09297", "2026-01811": "2026-01811",
+    "R2026-1906": "r2026-1906", SOSJ12501: "sosj12501", "R4801-1": "r4801", "2026-01835-1": "2026-01835", "R-26-21684-1": "r-26-21684", "35731R-1": "35731r" };
+  for (const [slug, id] of Object.entries(formats)) assert.equal(workdayOpportunityIdentity(url(slug))?.split(":").at(-1), id, slug);
+  // The first number group is a year or month, so the second one names the job.
+  for (const [one, two] of [["R-26-19965", "R-26-19819"], ["202612-132454", "202612-131963"], ["JR26-77", "JR26-68"], ["R-2025-221", "R-2025-220"], ["JR-2026-21954", "JR-2026-21953"]]) {
+    assert.ok(workdayOpportunityIdentity(url(one)));
+    assert.notEqual(workdayOpportunityIdentity(url(one)), workdayOpportunityIdentity(url(two)));
+  }
+  // A bare year or a very short number could name many postings on one site.
+  for (const slug of ["2027", "R2026", "R2026-18", "12", "Summer"]) assert.equal(workdayOpportunityIdentity(url(slug)), null, slug);
+});
+
 test("Workday aliases and title corrections retain IDs; distinct sites and requisitions remain separate", () => {
   const old = job("prior-id");
   const changed = { ...job("generated-id", url(undefined, "external", undefined, "en-US/")), title: "Corrected title", company: "Corrected employer" };
