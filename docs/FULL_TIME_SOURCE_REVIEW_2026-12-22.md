@@ -43,7 +43,7 @@ Checked 24 CACI postings against CACI's own Workday site: 8 of 9 jobs in the fil
 
 ## Build
 
-Built December 22, 2026 (PR #68). The numbers below are local trials on this day's data, not a hosted result.
+Built December 22, 2026 (PR #68) and live since that day. The numbers below are local trials unless marked hosted.
 
 How it works:
 
@@ -67,3 +67,9 @@ Clearing removed 749 jobs that are on the board today, 354 of them at RTX.
 Failure trials: with 5% of the added jobs missing from one file, the refresh published and held them for verification. With a file four days old, the refresh also published: 10,508 jobs stayed current and 5,580 moved to awaiting verification. None were closed.
 
 Deployment size: the larger board would grow each stored deployment from 49.7 MB to 72.4 MB, about 12 GB a week against the 10 GB free allowance. The export now leaves out `jobs.json` (a duplicate of the two board files that no page loads), and company pages list the 10 newest jobs per board instead of 20. That brings it to 50.6 MB.
+
+## Hosted result
+
+The first refresh after merge (12:24 pm PST December 22, `b7812294`) went from 10,747 to 16,235 current jobs (internships 6,651 to 10,437, full-time 4,096 to 5,798). After the second daily file, the 10:25 am PST December 23 refresh (`3bd665aa`) cleared closed jobs and left 15,371 (9,610 internships, 5,761 full-time). Before the clearing the board had 16,244 jobs. That refresh recorded 1,498 closed postings, counting jobs that were held for verification as well as current ones. RTX had the most removals (413).
+
+The scheduled read on December 23 had not started 50 minutes after its 8:40 am PST slot, so it was started by hand. GitHub starts this repository's other scheduled workflows hours late too. A late read is harmless: a result counts for 72 hours, and a repeat read of the same file closes nothing new.
