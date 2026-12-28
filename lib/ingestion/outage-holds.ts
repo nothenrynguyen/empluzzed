@@ -44,6 +44,22 @@ export function buildOutageHolds(previous: PublicJob[], changes: Changes, now: D
   }), previous);
 }
 
+// Added to a held job after buildOutageHolds, by first-publication dates and
+// direct Apply links. They carry no availability evidence, so a hold may differ
+// here from the one the evidence proves.
+const DISPLAY_FIELDS = new Set(["firstPublishedAt", "directApplyUrl"]);
+
+/** Same hold as the evidence proves, whatever the field order. Every field except the ones below must match. */
+function matchesApprovedHold(job: PublicJob, approved: PublicJob): boolean {
+  const a = job as unknown as Record<string, unknown>, b = approved as unknown as Record<string, unknown>;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(field => {
+    if (DISPLAY_FIELDS.has(field)) return true;
+    // Conflicting published aliases may be released from a hold, never added.
+    if (field === "previousIds") return (job.previousIds ?? []).every(old => approved.previousIds?.includes(old));
+    return JSON.stringify(a[field]) === JSON.stringify(b[field]);
+  });
+}
+
 export function validateOutageHolds(previous: PublicJob[], current: PublicJob[], holds: PublicJob[], changes: Changes, now: Date,
   lastPositiveAt?: (job: PublicJob) => string | null) {
   const expected = new Map(buildOutageHolds(previous, changes, now, lastPositiveAt).map(job => [opportunityIdentity(job.applyUrl), job]));
@@ -53,7 +69,8 @@ export function validateOutageHolds(previous: PublicJob[], current: PublicJob[],
     const id = opportunityIdentity(job.applyUrl), approved = expected.get(id);
     if (!approved || active.has(id) || seen.has(id) || job.id !== approved.id
       || job.verification?.status !== "awaiting" || job.verification.source !== approved.verification?.source
-      || job.verification.checkedAt !== now.toISOString() || JSON.stringify(job) !== JSON.stringify(approved)) throw new Error("Unproven outage hold: publication blocked.");
+      || job.verification.checkedAt !== now.toISOString() || !matchesApprovedHold(job, approved))
+      throw new Error(`Unproven outage hold: publication blocked. ${job.company}: ${job.title} (${job.applyUrl})`);
     seen.add(id);
   }
 }

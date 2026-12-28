@@ -275,6 +275,16 @@ test("retention expires and request limits fail visibly instead of silently drop
   assert.equal(selectRefreshBoards([], empty, [], new Date("2027-02-01")).retained, 0);
 });
 
+test("an hour without feeds does not count every known board toward the retained limit", () => {
+  const boards = (count: number, lastDiscoveredAt: string, prefix: string) => Array.from({ length: count }, (_, i) => ({ ...history.boards[0], key: `${prefix}${i}`, lastDiscoveredAt }));
+  const anHourAgo = new Date(now.getTime() - 3600_000).toISOString();
+  const outage = { version: 1 as const, boards: [...boards(490, "2026-10-01T00:00:00Z", "old"), ...boards(469, anHourAgo, "current")] };
+  assert.equal(selectRefreshBoards([], outage, [], now).retained, 959);
+  // Slow growth and the total request count still stop the refresh.
+  assert.throws(() => selectRefreshBoards([], { version: 1, boards: boards(MAX_RETAINED_BOARDS + 1, "2026-10-01T00:00:00Z", "old") }, [], now), /budget exceeded/);
+  assert.throws(() => selectRefreshBoards([], { version: 1, boards: boards(MAX_REFRESH_BOARDS + 1, anHourAgo, "current") }, [], now), /budget exceeded/);
+});
+
 test("European Lever boards retain their region and permanent missing boards retire", () => {
   const eu = discoverAtsBoard("https://jobs.eu.lever.co/example/123", "Example", "test")!;
   const first = selectRefreshBoards([eu, board], { version: 1, boards: [] }, [], now);

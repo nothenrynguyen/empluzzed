@@ -11,6 +11,8 @@ import { buildJobsSummary } from "../lib/job-summary";
 import { jobIdentity, opportunityIdentity } from "../lib/source-normalization";
 import { recentRecoveryDenials, type RecoveryState } from "../lib/ingestion/employer-recovery";
 import { createSnapshotPoller } from "../lib/snapshot-polling";
+import { withDirectApplyLinks } from "../lib/ingestion/source-redirects";
+import { planPublicationDates, emptyPublicationDates } from "../lib/ingestion/publication-dates";
 import { availabilityInventory } from "../lib/ingestion/availability-inventory";
 
 const now = new Date("2026-11-17T23:00:00Z");
@@ -46,6 +48,28 @@ test("outage holds preserve IDs and positive timestamps without renewing verific
   assert.equal(again[0].verification?.since, now.toISOString());
   assert.equal(again[0].verification?.lastVerifiedAt, prior.lastVerifiedAt);
   assert.equal(buildOutageHolds(holds, changes(holds, [{...prior, lastVerifiedAt: now.toISOString()}]), now).length, 0);
+});
+
+test("a held job keeps its proof after publication dates and direct Apply links are attached", () => {
+  // December 24 to 27, 2026: eight refreshes failed because attaching the link again moved it behind `verification`.
+  const page = "https://dreamworkhq.com/jobs/123";
+  const prior: PublicJob = {...job(), applyUrl: page, sources: ["Dreamwork"], firstPublishedAt: "2026-11-12T00:00:00.000Z",
+    directApplyUrl: "https://careers.example.com/123"};
+  const report = changes([prior], [], {boardRegistry: [], sourceDiagnostics: [{name: "Dreamwork", kind: "markdown", status: "failed",
+    rows: 0, durationMs: 0, requestCount: 1, message: "503"}]}, () => undefined);
+  const holds = buildOutageHolds([prior], report, now);
+  assert.equal(holds.length, 1);
+  const dated = planPublicationDates([], holds, [prior], emptyPublicationDates(), now.toISOString()).held;
+  const linked = withDirectApplyLinks(dated, new Map([[page, prior.directApplyUrl!]]));
+  assert.notEqual(JSON.stringify(linked[0]), JSON.stringify(holds[0]));
+  validateOutageHolds([prior], [], linked, report, now);
+  // The feed that names the link can be the one that is down.
+  validateOutageHolds([prior], [], withDirectApplyLinks(dated, new Map()), report, now);
+  const released = {...linked[0], previousIds: ["never-published"]};
+  assert.throws(() => validateOutageHolds([prior], [], [released], report, now), /Unproven/);
+  for (const forged of [{title: "Other role"}, {company: "Other"}, {lastVerifiedAt: now.toISOString()}, {applyUrl: "https://dreamworkhq.com/jobs/124"},
+    {verification: {...linked[0].verification!, since: "2026-11-01T00:00:00.000Z"}}] as Partial<PublicJob>[])
+    assert.throws(() => validateOutageHolds([prior], [], [{...linked[0], ...forged}], report, now), /Unproven/);
 });
 
 test("recent exact recovery denials retain internal holds without granting current availability", () => {

@@ -86,6 +86,32 @@ test("collector excludes retired application URLs while preserving unrelated fee
   } finally {globalThis.fetch = original; await rm(root, {recursive: true, force: true});}
 });
 
+test("a feed that answers 503 is read again, and a refresh with every feed down stops before touching the board", async () => {
+  process.env.FEED_RETRY_PAUSES_MS = "0,0";
+  const root = await mkdtemp(path.join(tmpdir(), "empluzzed-feed-retry-"));
+  const original = globalThis.fetch;
+  try {
+    await mkdir(path.join(root, "data"));
+    await writeFile(path.join(root, "data/source-licenses.json"), JSON.stringify({repositories: [{repository: "owner/jobs", status: "licensed", licenseUrl: "https://github.com/owner/jobs/blob/main/LICENSE"}]}));
+    const feed = (file: string) => ({id: file, name: file, kind: "markdown" as const, repository: "owner/jobs", url: `https://raw.githubusercontent.com/owner/jobs/main/${file}.md`, active: true, trustedCoverage: false});
+    const calls: Record<string, number> = {};
+    let answer = (file: string, call: number) => file === "blip" && call < 3 ? 503 : file === "missing" ? 404 : 200;
+    globalThis.fetch = async input => {
+      const file = String(input).split("/").at(-1)!.replace(".md", "");
+      calls[file] = (calls[file] ?? 0) + 1;
+      const status = answer(file, calls[file]);
+      return new Response(status === 200 ? "| Company | Title | Location | Application | Date Posted |\n| --- | --- | --- | --- | --- |\n| Other | Software Engineer Intern | Austin, TX | [Apply](https://example.com/apply) | Oct 29, 2026 |\n" : "", {status});
+    };
+    const result = await loadCandidates(root, [feed("blip"), feed("missing")]);
+    assert.equal(calls.blip, 3);
+    assert.equal(calls.missing, 1);
+    assert.deepEqual(result.sourceDiagnostics.slice(0, 2).map(row => row.status), ["ok", "failed"]);
+    answer = () => 503;
+    await assert.rejects(loadCandidates(root, [feed("a"), feed("b")]), /All 2 job feeds failed/);
+    assert.equal(calls.a, 3);
+  } finally {delete process.env.FEED_RETRY_PAUSES_MS; globalThis.fetch = original; await rm(root, {recursive: true, force: true});}
+});
+
 test("collector persists a rate limit and makes zero board requests during the next refresh cooldown", async () => {
   process.env.WORKDAY_DIRECT_COLLECTION = "on";
   const root = await mkdtemp(path.join(tmpdir(), "empluzzed-workday-health-"));

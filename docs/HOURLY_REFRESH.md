@@ -74,6 +74,18 @@ publishes, records the employers under `coverage.containment` in
 the first refresh with nothing set aside. A run that still blocks keeps failing
 and GitHub still sends its usual failure email for each failed run.
 
+### Brief feed outages
+
+Job feeds are read from GitHub, which sometimes answers 503 for a moment
+(December 28, 2026). A feed that times out, drops the connection or answers 5xx
+is read again after 3 and 12 seconds; other answers are final. A feed that still
+fails is treated as an outage, and its jobs follow the recovery and hold rules
+above. If every feed fails, the refresh stops with "All N job feeds failed",
+keeps the published snapshot, and the :37 check retries.
+
+The retained-board limit counts only boards no feed has named for 3 days, so a
+feed outage cannot trip it. "Unproven outage hold" now names the job it rejected.
+
 Inspect the `blocked-coverage` artifact for proposed removals, provider failures,
 verification totals and scoped queue progress. Confirm that the failure-state
 commit contains only the observation files. Recovery is complete only after a
