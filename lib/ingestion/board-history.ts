@@ -17,6 +17,14 @@ const RETENTION_MS = 90 * 86_400_000;
 // 50-board weekly batches would reach the old 90% warning within weeks.
 export const MAX_RETAINED_BOARDS = 900;
 export const MAX_REFRESH_BOARDS = 2_000;
+/**
+ * Only boards no feed has named for this long count toward MAX_RETAINED_BOARDS.
+ * The limit watches slow growth. When feeds fail for an hour, every board they
+ * usually name turns up as retained at once (959 instead of about 490 on
+ * December 27, 2026), which says nothing about growth. The total limit still
+ * covers every board, so the request count stays bounded either way.
+ */
+export const RETAINED_GRACE_MS = 3 * 86_400_000;
 /** Share of a limit at which each refresh warns, so the limits are reviewed before they fail a run. */
 export const BOARD_BUDGET_WARNING_SHARE = 0.9;
 
@@ -58,11 +66,12 @@ export function selectRefreshBoards(discovered: Iterable<AtsBoard>, history: Boa
   const current = new Map([...discovered].filter(board => !retired.has(board.id)).map(board => [board.id, board]));
   for (const board of current.values()) records.set(board.id, { ...records.get(board.id), ...remember(board, now.toISOString()) });
   const retained = [...records].filter(([id]) => !current.has(id));
-  if (retained.length > MAX_RETAINED_BOARDS || records.size > MAX_REFRESH_BOARDS) {
-    throw new Error(`Employer board budget exceeded: ${retained.length} retained, ${records.size} total. Review coverage before publishing.`);
+  const longRetained = retained.filter(([, record]) => now.getTime() - Date.parse(record.lastDiscoveredAt) > RETAINED_GRACE_MS).length;
+  if (longRetained > MAX_RETAINED_BOARDS || records.size > MAX_REFRESH_BOARDS) {
+    throw new Error(`Employer board budget exceeded: ${longRetained} retained, ${records.size} total. Review coverage before publishing.`);
   }
-  if (retained.length >= MAX_RETAINED_BOARDS * BOARD_BUDGET_WARNING_SHARE || records.size >= MAX_REFRESH_BOARDS * BOARD_BUDGET_WARNING_SHARE)
-    console.warn(`Employer board budget nearly used: ${retained.length} of ${MAX_RETAINED_BOARDS} retained, ${records.size} of ${MAX_REFRESH_BOARDS} total. Review the limits in lib/ingestion/board-history.ts.`);
+  if (longRetained >= MAX_RETAINED_BOARDS * BOARD_BUDGET_WARNING_SHARE || records.size >= MAX_REFRESH_BOARDS * BOARD_BUDGET_WARNING_SHARE)
+    console.warn(`Employer board budget nearly used: ${longRetained} of ${MAX_RETAINED_BOARDS} retained, ${records.size} of ${MAX_REFRESH_BOARDS} total. Review the limits in lib/ingestion/board-history.ts.`);
   const boards = [...current.values(), ...retained.map(([, record]) => restore(record))];
   return { boards, history: { version: 1 as const, boards: [...records.values()].sort((a, b) => restore(a).id.localeCompare(restore(b).id)) },
     discovered: current.size, retained: retained.length };

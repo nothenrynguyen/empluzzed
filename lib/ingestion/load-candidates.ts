@@ -48,13 +48,30 @@ function errorMessage(reason: unknown): string {
   return reason instanceof Error ? reason.message : "Unknown provider error";
 }
 
+// Pauses before each repeat of a failed feed request. Tests may shorten them; production keeps the default.
+const feedRetryPauses = () => (process.env.FEED_RETRY_PAUSES_MS ?? "3000,12000").split(",").map(Number);
+
+/**
+ * Feeds are read once an hour from GitHub, which sometimes answers 503 for a
+ * few seconds. Without a repeat, that marks the feed failed for the whole hour
+ * and moves its jobs to awaiting verification. Timeouts, network errors and 5xx
+ * answers are repeated twice; every other answer (404, 403, 429) is final.
+ */
 async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url, {
-    headers: { "user-agent": "empluzzed/0.5" },
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-  return response.text();
+  const pauses = feedRetryPauses();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: { "user-agent": "empluzzed/0.5" },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      return await response.text();
+    } catch (error) {
+      if (attempt >= pauses.length || !/timeout|aborted|fetch failed|terminated|^5\d\d\b/i.test(errorMessage(error))) throw error;
+      await new Promise(resolve => setTimeout(resolve, pauses[attempt]));
+    }
+  }
 }
 
 function engineCandidate(job: ReturnType<typeof parseEngineJobs>[number], source: JobSource): CandidateJob | null {
@@ -146,6 +163,12 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
       sourceDiagnostics.push({ name: source.name, kind: source.kind, status: "failed", rows: 0, durationMs: result.durationMs, requestCount: 1, message: errorMessage(result.reason) });
     }
   });
+
+  // With every feed down there is nothing to compare the board against. Keep
+  // the published snapshot and let the next slot retry, instead of moving
+  // hundreds of live jobs to awaiting verification.
+  if (sourceDiagnostics.length > 1 && sourceDiagnostics.every(row => row.status === "failed"))
+    throw new Error(`All ${sourceDiagnostics.length} job feeds failed (${[...new Set(sourceDiagnostics.map(row => row.message))].join("; ")}). Keeping the published snapshot.`);
 
   const federal = await loadReviewedUsaJobs();
   if (federal) {
