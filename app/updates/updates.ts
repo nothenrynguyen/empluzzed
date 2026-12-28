@@ -60,7 +60,7 @@ export const allUpdates: MonthlyUpdate[] = [
     date: "2026-12",
     label: "December 2026",
     title: "Clearer categories and more roles",
-    description: "Added company pages, a Since last visit view, a one-click switch between boards and two Business tabs, folded four info pages into About and passed 10,000 live jobs.",
+    description: "Added role and company pages, a Since last visit view, a one-click switch between boards and two Business tabs, folded four info pages into About and passed 10,000 live jobs.",
     intro: "December started with two goals: make it easier to find business roles, and stop good internships from slipping through role matching.",
     sections: [
       {
@@ -91,8 +91,9 @@ export const allUpdates: MonthlyUpdate[] = [
         ],
       },
       {
-        heading: "Company pages",
+        heading: "Role and company pages",
         items: [
+          "Popular roles, such as software engineering internships or finance new grad jobs, now have their own page with the newest openings and the companies hiring most. Find them under Roles in the footer.",
           "Every company with at least 10 open roles now has its own page listing its newest internships and early-career jobs, with Apply links to the employer.",
           "A new Companies page in the footer lists them all, so you can jump straight to the employers you care about.",
         ],

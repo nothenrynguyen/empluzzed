@@ -10,6 +10,7 @@ import { displayText, getLocationDisplay } from "../../job-board/job-board-utils
 import { SiteFooter } from "../../SiteFooter";
 
 // One static page per company with enough current jobs. Companies that drop below the bar leave on the next build.
+// The export drops this route's client navigation data (scripts/trim-export.mjs), so links to it are plain anchors.
 export const dynamicParams = false;
 
 export function generateStaticParams() {

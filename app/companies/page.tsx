@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { readCompanyPages } from "@/lib/board-snapshot-file";
 import { companyJobSummary, MIN_COMPANY_PAGE_JOBS } from "@/lib/company-pages";
 import { SiteFooter } from "../SiteFooter";
@@ -21,7 +20,7 @@ export default function CompaniesPage() {
     </section>
     <ul className="company-list">
       {alphabetical.map((page) => <li key={page.slug}>
-        <Link href={`/companies/${page.slug}`}><strong>{page.name}</strong><span>{companyJobSummary(page)}</span></Link>
+        <a href={`/companies/${page.slug}`}><strong>{page.name}</strong><span>{companyJobSummary(page)}</span></a>
       </li>)}
     </ul>
   </main><SiteFooter /></>;

@@ -1,5 +1,10 @@
 // Shared by the browser and collector. Never accept arbitrary event properties.
-export const ACTIVITY_PAGES = ["/", "/internships", "/jobs", "/about", "/sources", "/methodology", "/privacy", "/feedback"] as const;
+export const ACTIVITY_PAGES = ["/", "/internships", "/jobs", "/about", "/sources", "/methodology", "/privacy", "/feedback", "/companies", "/roles"] as const;
+// Company and role pages are counted under their section, so no employer or role name is ever sent.
+export function activityPage(pathname: string): string {
+  const page = pathname.replace(/\/$/, "") || "/";
+  return /^\/(?:companies|roles)\//.test(page) ? page.slice(0, page.indexOf("/", 1)) : page;
+}
 export const ACTIVITY_EVENTS = ["page_view", "filter_use", "apply_click", "save_click", "unsave_click", "application_add"] as const;
 export const FILTER_CATEGORIES = ["search", "region", "metro", "workplace", "term", "company_tier", "role", "saved", "status"] as const;
 export const REFERRAL_SOURCES = ["direct_unknown", "internal", "search", "social", "other"] as const;

@@ -1,5 +1,5 @@
 import { browserPrivacySignalEnabled, getAnalyticsConsent, CONSENT_LIFETIME_MS } from "./analytics";
-import { ACTIVITY_PAGES, UUID_PATTERN, resultBucket, validActivityEndpoint, validateActivityEvent, type ActivityEvent, type ActivityEventName, type FilterCategory } from "./activity-contract";
+import { ACTIVITY_PAGES, activityPage, UUID_PATTERN, resultBucket, validActivityEndpoint, validateActivityEvent, type ActivityEvent, type ActivityEventName, type FilterCategory } from "./activity-contract";
 
 export const ACTIVITY_ID_KEY = "empluzzed.activity-browser.v1";
 const OWNER_EXCLUSION_KEY = "empluzzed.activity-excluded.v1";
@@ -59,7 +59,7 @@ export function trackActivity(name: ActivityEventName, filter?: FilterCategory, 
   try {
     if (!enabled || ownerExcludedInMemory || getAnalyticsConsent() !== "allowed" || browserPrivacySignalEnabled()) return;
     try { if (window.localStorage.getItem(OWNER_EXCLUSION_KEY) === "true") return; } catch { /* Continue without exclusion storage. */ }
-    const page = window.location.pathname.replace(/\/$/, "") || "/";
+    const page = activityPage(window.location.pathname);
     if (!([...ACTIVITY_PAGES, "/applications"] as readonly string[]).includes(page)) return;
     const day = new Date().toISOString().slice(0, 10);
     if (day !== countDay) { countDay = day; count = 0; }
