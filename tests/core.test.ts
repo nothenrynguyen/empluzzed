@@ -21,7 +21,7 @@ import { createAtsBoard, discoverAtsBoard, isEarlyCareerTitle, type AtsBoardSeed
 import { classifyListingResponse, isListingUnavailable, needsListingCheck, verifyScopedListing } from "../lib/listing-health";
 import { applyMicrosoftCareersPosting, parseMicrosoftCareersJobUrl, parseMicrosoftCareersPosting } from "../lib/microsoft-careers";
 import { applySmartRecruitersPosting, parseSmartRecruitersJobUrl } from "../lib/smartrecruiters";
-import { parseApplyGuySource, parseKeryxSource, parseMarkdownSource, sourceAllowsAtsExpansion } from "../lib/source-parsers";
+import { keryxDataUrl, parseApplyGuySource, parseKeryxSource, parseMarkdownSource, sourceAllowsAtsExpansion } from "../lib/source-parsers";
 import { classifyJobMetros, classifyJobRegions, formatSnapshotAge, getSupportedJobRegions, normalizeJobLocation } from "../lib/job-locations";
 import { isDiscoverableYearlyRepository, keryxCollectionSource, refreshGithubSource, runWeekly } from "../scripts/maintain-sources";
 import sourceCatalog from "../data/sources.json";
@@ -335,7 +335,8 @@ test("weekly discovery follows a renamed Keryx repository and queues each new se
   const licenses = [{ repository: "Example/old", licenseUrl: "https://github.com/Example/old/blob/main/LICENSE", status: "licensed" }];
   let feedRequests = 0;
   const date = new Date().toISOString().slice(0, 10);
-  const markdown = Array.from({ length: 5 }, (_, i) => `| Example | Finance Intern | Boston, MA | Not stated | ${date} | Greenhouse direct | [apply](https://job-boards.greenhouse.io/example/jobs/${i + 1}) |`).join("\n");
+  const data = JSON.stringify({ schema_version: 2, jobs: Array.from({ length: 5 }, (_, i) => ({ company: "Example", title: "Finance Intern", location: "Boston, MA", posted_at: date,
+    url: `https://job-boards.greenhouse.io/example/jobs/${i + 1}`, status: "open", program: "internship", cycle: `spring-${year + 1}`, sources: [{ label: "Greenhouse direct" }] })) });
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
     const url = String(input);
     if (url.includes("/git/trees/")) return Response.json({ truncated: false, tree: [
@@ -344,9 +345,9 @@ test("weekly discovery follows a renamed Keryx repository and queues each new se
       { path: "internships/unscheduled.md", type: "blob" },
     ] });
     if (url.startsWith("https://api.github.com/repos/")) return Response.json(repository);
-    assert.equal(url, `https://raw.githubusercontent.com/Example/renamed/stable/internships/spring-${year + 1}.md`);
+    assert.equal(url, "https://raw.githubusercontent.com/Example/renamed/stable/data/jobs.json");
     feedRequests++;
-    return new Response(markdown);
+    return new Response(data);
   });
   await runWeekly(catalog, licenses);
   await runWeekly(catalog, licenses);
@@ -394,13 +395,15 @@ test("job collections distinguish 2027 internships from full-time new-grad roles
 });
 
 test("Keryx imports only early-career non-software rows with direct ATS provenance", () => {
-  const header = "| Company | Role | Location | Academic eligibility | Posted | Seen in | Apply |\n|---|---|---|---|---|---|---|";
-  const row = (title: string, url: string, provenance = "Workday direct", date = "2026-10-18") => `| Example | ${title} | Boston, MA | Preferred PhD, not required | ${date} | ${provenance} | [apply](${url}) |`;
+  const row = (title: string, url: string, provenance = "Workday direct", date: string | null = "2026-10-18", extra = {}) => ({ company: "Example", title, location: "Boston, MA",
+    academic_eligibility: { summary: "Preferred PhD, not required" }, posted_at: date, url, status: "open", cycle: "summer-2027", program: "internship",
+    sources: [{ label: "Simplify" }, { label: provenance }], ...extra });
+  const file = (rows: object[]) => JSON.stringify({ schema_version: 2, jobs: rows });
   const direct = "https://example.wd1.myworkdayjobs.com/Careers/job/Boston/Mechanical-Engineering-Intern_JR12345";
   const now = new Date("2026-10-19T05:00:00Z");
-  const parsed = parseKeryxSource([header,
+  const parsed = parseKeryxSource(file([
     row("Mechanical Engineering Intern", direct),
-    row("Finance Intern", "https://jobs.lever.co/example/abc", "Lever direct", "—"),
+    row("Finance Intern", "https://jobs.lever.co/example/abc", "Lever direct", null),
     row("Software Engineering Intern", direct),
     row("Mechanical Engineering Intern", "https://jobright.ai/jobs/info/123"),
     row("Mechanical Engineering Intern", direct, "Jobright Engineering"),
@@ -409,28 +412,38 @@ test("Keryx imports only early-career non-software rows with direct ATS provenan
     row("Mechanical Engineering Intern", "http://jobs.lever.co/example/abc"),
     row("Senior Mechanical Engineer", direct),
     row("Mechanical Engineering Intern", direct, "Workday direct", "invalid date"),
-  ].join("\n"), "Keryx Non-Software Summer 2027", now);
+    row("Mechanical Engineering Intern", direct, "Simplify"),
+    row("Mechanical Engineering Intern", direct, "Oracle direct"),
+    row("Mechanical Engineering Intern", direct, "Workday direct", "2026-10-18", { status: "closed" }),
+    row("Mechanical Engineering Intern", direct, "Workday direct", "2026-10-18", { cycle: "spring-2027" }),
+    row("Mechanical Engineering Intern", direct, "Workday direct", "2026-10-18", { program: "new-grad" }),
+  ]), "Keryx Non-Software Summer 2027", now);
   assert.equal(parsed.length, 2);
   assert.equal(parsed[0].term, "Summer 2027");
   assert.equal(parsed[0].postedAtSource, "date_only");
   assert.equal(parsed[1].postedAtSource, "first_seen");
   assert.equal(parsed[1].postedAt, now.toISOString());
   for (const date of ["", "-", "not stated", "unknown", "date unknown"]) {
-    const missing = parseKeryxSource([header, row("Finance Intern", "https://jobs.lever.co/example/abc", "Lever direct", date)].join("\n"), "Keryx Non-Software Summer 2027", now);
+    const missing = parseKeryxSource(file([ row("Finance Intern", "https://jobs.lever.co/example/abc", "Lever direct", date)]), "Keryx Non-Software Summer 2027", now);
     assert.equal(missing[0].postedAtSource, "first_seen", date);
     assert.equal(missing[0].postedAt, now.toISOString(), date);
   }
   assert.equal(parsed[0].rawText.includes("PhD"), false);
-  const grad = parseKeryxSource([header, row("Mechanical Engineer I", direct)].join("\n"), "Keryx Non-Software New Grad 2027", now);
+  const grad = parseKeryxSource(file([ row("Mechanical Engineer I", direct, "Workday direct", "2026-10-18", { program: "new-grad", cycle: "2027" })]), "Keryx Non-Software New Grad 2027", now);
   assert.equal(grad[0].category, "New grad");
-  const expanded = parseKeryxSource([header,
+  const expanded = parseKeryxSource(file([
     row("Technical Program Management Intern", direct),
     row("Product Management Intern", direct),
     row("UX Research Intern", direct),
     row("Industrial Design Intern", direct),
     row("Software Engineering Intern", direct),
-  ].join("\n"), "Keryx Non-Software Summer 2027", now);
+  ]), "Keryx Non-Software Summer 2027", now);
   assert.deepEqual(expanded.map(job => job.title), ["Technical Program Management Intern", "Product Management Intern", "UX Research Intern", "Industrial Design Intern"]);
+  // A changed layout fails the source instead of reading as an empty list.
+  assert.throws(() => parseKeryxSource("| Company | Role | Location | Posted | Link |", "Keryx Non-Software Summer 2027", now));
+  assert.throws(() => parseKeryxSource(file([row("Finance Intern", direct, "Simplify")]), "Keryx Non-Software Summer 2027", now), /no direct employer sources/);
+  assert.throws(() => parseKeryxSource(file([row("Finance Intern", direct)]), "Keryx", now), /Unrecognized/);
+  assert.equal(keryxDataUrl("https://raw.githubusercontent.com/GodlyDonuts/keryx/main/internships/summer-2027.md"), "https://raw.githubusercontent.com/GodlyDonuts/keryx/main/data/jobs.json");
   const reviewedCatalog = sourceCatalog as SourceCatalog;
   const sources = reviewedCatalog.sources.filter(source => source.repository === "GodlyDonuts/keryx");
   for (const file of ["internships/summer-2027.md", "internships/spring-2027.md", "new-grad/2027.md"]) {

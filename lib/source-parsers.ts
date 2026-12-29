@@ -196,32 +196,55 @@ export function sourceAllowsAtsExpansion(sourceName: string, sources: JobSource[
   return sources.find((source) => source.name === sourceName)?.expandAtsBoards !== false;
 }
 
-export function parseKeryxSource(markdown: string, source: string, now = new Date()): CandidateJob[] {
+type KeryxJob = { company?: string; title?: string; location?: string | null; url?: string; status?: string; cycle?: string;
+  program?: string; posted_at?: string | null; sources?: { label?: string }[] };
+
+/**
+ * Keryx publishes every collection in one data file. Its Markdown pages stopped
+ * naming where each listing came from on December 26, 2026, and only the data
+ * file still does, so read that for any collection page of the repository.
+ */
+export function keryxDataUrl(collectionUrl: string): string {
+  return collectionUrl.replace(/^(https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[^/]+\/).*$/, "$1data/jobs.json");
+}
+
+/** The collection comes from the source name, for example "Keryx Non-Software Summer 2027" or "... New Grad 2027". */
+function keryxCollection(source: string): { program: string; cycle: string } | null {
+  const match = source.match(/\b(spring|summer|fall|winter|new grad) (20\d{2})\b/i);
+  if (!match) return null;
+  return /new grad/i.test(match[1]) ? { program: "new-grad", cycle: match[2] } : { program: "internship", cycle: `${match[1].toLowerCase()}-${match[2]}` };
+}
+
+export function parseKeryxSource(text: string, source: string, now = new Date()): CandidateJob[] {
+  const rows = (JSON.parse(text) as { jobs?: KeryxJob[] }).jobs;
+  const collection = keryxCollection(source);
+  if (!Array.isArray(rows) || !collection) throw new Error("Unrecognized Keryx data file or collection name");
+  const direct = (job: KeryxJob) => Array.isArray(job.sources) && job.sources.some(row => /^(?:workday|greenhouse|lever|ashby|smartrecruiters) direct$/i.test(row.label ?? ""));
+  // A changed layout must show up as a failed source, never as an empty one.
+  if (!rows.some(direct)) throw new Error("Keryx data file names no direct employer sources");
   const jobs: CandidateJob[] = [];
-  for (const line of markdown.split("\n")) {
-    if (!line.trim().startsWith("|")) continue;
-    const cells = splitRow(line);
-    if (cells.length !== 7 || !/(?:workday|greenhouse|lever|ashby|smartrecruiters) direct/i.test(cleanText(cells[5]))) continue;
-    const applyUrl = extractUrl(cells[6]);
+  for (const row of rows) {
+    if (row.status !== "open" || row.program !== collection.program || row.cycle !== collection.cycle || !direct(row)) continue;
+    const applyUrl = canonicalizeUrl(row.url ?? "");
     if (!applyUrl) continue;
     const url = new URL(applyUrl);
     const directAts = url.hostname.endsWith(".myworkdayjobs.com") || ["boards.greenhouse.io", "job-boards.greenhouse.io", "job-boards.eu.greenhouse.io", "jobs.lever.co", "jobs.eu.lever.co", "jobs.ashbyhq.com", "jobs.smartrecruiters.com"].includes(url.hostname);
     if (!directAts || url.protocol !== "https:" || url.username || url.password) continue;
-    const company = cleanText(cells[0]);
-    const title = cleanText(cells[1]);
+    const company = cleanText(row.company ?? "");
+    const title = cleanText(row.title ?? "");
     const category = /new grad/i.test(source) ? "New grad" : "Internship";
-    const rawText = `${company} ${title} ${cleanText(cells[2])}`;
+    const rawText = `${company} ${title} ${cleanText(row.location ?? "")}`;
     const families = classifyRoleTags({ title, category, rawText }).map(tag => ROLE_TAGS.find(role => role.value === tag)?.family);
     if (!company || !title || !isEarlyCareerTitle(title, "") || (families.includes("software") && !families.includes("product")) || !families.some(family => ["engineering", "product", "design", "operations", "marketing", "finance-quant", "it-security"].includes(family ?? ""))) continue;
     // Academic hints and discovery sources are not employer statements. Keep
     // them out of eligibility and risk classification. Missing dates are first
     // observed here, never invented as employer posting dates.
-    const dateText = cleanText(cells[4]);
+    const dateText = cleanText(row.posted_at ?? "");
     const missingDate = /^(?:—|-|not (?:stated|available)|unknown|date unknown)?$/i.test(dateText);
     if (!missingDate && !/^\d{4}-\d{2}-\d{2}$/.test(dateText)) continue;
     const posted = missingDate ? null : parsePostedAt(dateText, now);
     if (!missingDate && (!posted || posted.postedAt.slice(0, 10) !== dateText)) continue;
-    jobs.push({ company, title, category, location: cleanText(cells[2]) || "Location not stated",
+    jobs.push({ company, title, category, location: cleanText(row.location ?? "") || "Location not stated",
       term: inferTerm(`${title} ${source}`), workMode: inferWorkMode(rawText),
       postedAt: posted?.postedAt ?? now.toISOString(), postedAtSource: posted?.source ?? "first_seen",
       applyUrl, salary: null, source, rawText });

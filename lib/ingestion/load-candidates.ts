@@ -13,7 +13,7 @@ import { applyMicrosoftCareersPosting, fetchMicrosoftCareersPosting, parseMicros
 import { applySmartRecruitersPosting, fetchSmartRecruitersPosting, parseSmartRecruitersJobUrl } from "../smartrecruiters";
 import type { JobSource } from "../source-catalog";
 import { canonicalizeUrl, inferTerm, inferWorkMode, jobIdentity, opportunityIdentity, type CandidateJob } from "../source-normalization";
-import { parseApplyGuySource, parseKeryxSource, parseMarkdownSource, sourceAllowsAtsExpansion } from "../source-parsers";
+import { keryxDataUrl, parseApplyGuySource, parseKeryxSource, parseMarkdownSource, sourceAllowsAtsExpansion } from "../source-parsers";
 import { createWorkdayBoard, fetchWorkdayBoard, type WorkdayBoardSeed } from "../workday";
 import { inBatches } from "./concurrency";
 import { partitionSourceReviewHolds, sourceReviewHoldIdentity } from "./source-review-holds";
@@ -137,8 +137,16 @@ export async function loadCandidates(root: string, sources: JobSource[], previou
   }
 
   const markdownSources = sources.filter((source) => source.kind === "markdown" || source.kind === "keryx_markdown");
+  // Every Keryx collection comes from the same data file, so request it once.
+  const keryxFiles = new Map<string, Promise<string>>();
+  const keryxFile = (url: string) => {
+    const dataUrl = keryxDataUrl(url);
+    if (!keryxFiles.has(dataUrl)) keryxFiles.set(dataUrl, fetchText(dataUrl));
+    return keryxFiles.get(dataUrl)!;
+  };
   const markdownResults = await Promise.all(markdownSources.map((source) => runTimed(async () => {
-    const rows = (source.kind === "keryx_markdown" ? parseKeryxSource : parseMarkdownSource)(await fetchText(source.url), source.name);
+    const rows = source.kind === "keryx_markdown" ? parseKeryxSource(await keryxFile(source.url), source.name)
+      : parseMarkdownSource(await fetchText(source.url), source.name);
     return source.directEarlyCareerOnly ? rows.filter(candidate => {
       const url = new URL(candidate.applyUrl);
       const direct = discoverAtsBoard(candidate.applyUrl, candidate.company, source.name)

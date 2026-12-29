@@ -6,6 +6,10 @@ Three public MIT-licensed repository files are configured: `GodlyDonuts/keryx/in
 
 Winter 2027 is a fourth locally configured collection, awaiting publication approval. Its completed review admits fifteen new jobs while retaining sixteen unresolved-destination holds. See [Winter release review](KERYX_WINTER_RELEASE.md). Known review holds apply across sources, recognized Workday aliases and outage recovery; they are not cleared merely by another feed supplying the URL.
 
+## Data file (December 28, 2026)
+
+Keryx redesigned its Markdown pages on December 26, 2026: five columns instead of seven, 500 rows per page, and no column naming where each listing came from. The reader matched nothing, and all five collections read as healthy but empty. The reader now uses `data/jobs.json` in the same MIT-licensed repository, which still names every source of each listing. One request serves all collections, and each collection is picked by its season and year. Only open rows with a direct Workday, Greenhouse, Lever, Ashby or SmartRecruiters source are read, so the boundaries below are unchanged. A file without any such row now fails the source instead of reading as empty.
+
 ## Admission boundaries
 
 - Only rows with explicit direct Workday/Greenhouse/Lever/Ashby/SmartRecruiters provenance and an allowlisted HTTPS employer ATS destination are parsed. Aggregator fallback pages and arbitrary employer-domain links are excluded from this initial integration.
