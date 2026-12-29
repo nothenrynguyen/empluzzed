@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { JobSource, SourceCatalog, SourceHealthRecord, SourceHealthState } from "../lib/source-catalog";
-import { parseKeryxSource, parseMarkdownSource } from "../lib/source-parsers";
+import { keryxDataUrl, parseKeryxSource, parseMarkdownSource } from "../lib/source-parsers";
 import { parseCyberSource } from "../lib/ingestion/cyber-source";
 
 type MaintenanceMode = "daily" | "weekly" | "monthly";
@@ -36,7 +36,7 @@ function emptyHealth(): SourceHealthRecord {
 }
 
 async function countRows(source: JobSource): Promise<number> {
-  const text = await fetchText(source.url);
+  const text = await fetchText(source.kind === "keryx_markdown" ? keryxDataUrl(source.url) : source.url);
   if (source.kind === "cyber_json") return parseCyberSource(text, source.name).length;
   if (source.kind === "engine_json") return (JSON.parse(text) as { jobs?: unknown[] }).jobs?.length ?? 0;
   if (source.kind === "applyguy_json") {
@@ -166,7 +166,7 @@ export async function runWeekly(catalog: SourceCatalog, licenses: RepositoryLice
         if (!source || existing.has(`${source.repository}:${sourcePath}`.toLowerCase())) continue;
         if (requests++ >= 15) break;
         try {
-          if (parseKeryxSource(await fetchText(source.url), source.name).length < 5) continue;
+          if (parseKeryxSource(await fetchText(keryxDataUrl(source.url)), source.name).length < 5) continue;
           catalog.sources.push(source);
           existing.add(`${source.repository}:${sourcePath}`.toLowerCase());
         } catch { /* Unavailable collections remain undiscovered, never activated. */ }
