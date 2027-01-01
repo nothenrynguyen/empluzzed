@@ -91,8 +91,11 @@ export function parsePostedAt(value: string, now = new Date()): { postedAt: stri
     const days = /^mo/i.test(age[2]) ? count * 30 : count;
     return { postedAt: new Date(now.getTime() - days * 86_400_000).toISOString(), source: "relative_derived" };
   }
-  const withYear = /\b\d{4}\b/.test(clean) ? clean : `${clean}, ${now.getUTCFullYear()}`;
-  const parsed = new Date(withYear);
-  if (Number.isNaN(parsed.getTime()) || parsed.getTime() > now.getTime() + 86_400_000) return null;
+  const latest = now.getTime() + 86_400_000;
+  const hasYear = /\b\d{4}\b/.test(clean);
+  let parsed = new Date(hasYear ? clean : `${clean}, ${now.getUTCFullYear()}`);
+  // Feeds that write "Nov 01" mean the most recent one, which in January is last year's.
+  if (!hasYear && parsed.getTime() > latest) parsed = new Date(`${clean}, ${now.getUTCFullYear() - 1}`);
+  if (Number.isNaN(parsed.getTime()) || parsed.getTime() > latest) return null;
   return { postedAt: parsed.toISOString(), source: /T|\d{1,2}:\d{2}/.test(clean) ? "exact" : "date_only" };
 }

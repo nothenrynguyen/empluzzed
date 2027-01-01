@@ -594,6 +594,17 @@ test("company trust records block aliases and approve reviewed companies", () =>
   assert.equal(approved.minimumEmployees, 200);
 });
 
+test("dates written without a year fall in the most recent matching year", () => {
+  const posted = (value: string, now: string) => parsePostedAt(value, new Date(now))?.postedAt.slice(0, 10);
+  assert.equal(posted("Nov 01", "2026-12-31T23:59:00Z"), "2026-11-01");
+  assert.equal(posted("Nov 01", "2027-01-01T00:19:00Z"), "2026-11-01");
+  assert.equal(posted("Dec 31", "2027-01-01T00:19:00Z"), "2026-12-31");
+  assert.equal(posted("Jan 01", "2027-01-01T00:19:00Z"), "2027-01-01");
+  assert.equal(posted("Jan 02", "2027-01-01T12:00:00Z"), "2027-01-02");
+  assert.equal(parsePostedAt("Nov 1, 2027", new Date("2027-01-01T00:19:00Z")), null);
+  assert.equal(parsePostedAt("Undated", new Date("2027-01-01T00:19:00Z")), null);
+});
+
 test("normalization helpers preserve direct identity and source dates", () => {
   assert.equal(normalizeCompanyName("Figma, Inc."), "figma");
   assert.equal(canonicalizeUrl("https://example.com/jobs/1?utm_source=x&team=eng"), "https://example.com/jobs/1?team=eng");
