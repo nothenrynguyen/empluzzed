@@ -22,14 +22,14 @@ export const allUpdates: MonthlyUpdate[] = [
     date: "2027-01",
     label: "January 2027",
     title: "More than twice the jobs",
-    description: "The board more than doubled, from about 6,800 live jobs to over 15,000, at more than 2,000 companies. Both internships and early-career jobs passed 5,000.",
+    description: "The board more than doubled, from about 6,800 live jobs to about 15,000, at more than 2,000 companies. Both internships and early-career jobs passed 5,000.",
     intro: "We went into the new year with a much bigger board. We looked for the openings we were missing, then added them.",
     sections: [
       {
         heading: "A much bigger board",
         items: [
-          "Live jobs are up from about 6,800 last month to over 15,000.",
-          "Internships grew from about 3,900 to over 9,500, and early-career jobs from about 2,900 to over 5,000.",
+          "Live jobs are up from about 6,800 last month to about 15,000.",
+          "Internships grew from about 3,900 to over 9,000, and early-career jobs from about 2,900 to over 5,000.",
           "The number of companies hiring on the board roughly doubled, from about 1,100 to more than 2,000.",
         ],
       },
